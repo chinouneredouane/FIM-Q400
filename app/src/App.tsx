@@ -1,0 +1,432 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type MiniSearch from 'minisearch';
+import { ATA } from './ata';
+import {
+  DEFAULT_SETTINGS,
+  buildIndex,
+  effApplies,
+  fmtDate,
+  kvGet,
+  kvSet,
+  loadData,
+  lsGet,
+  lsSet,
+  normAtaPrefix,
+  normTaskId,
+  parseMelCsv,
+  validateData,
+  type Doc,
+  type Source,
+} from './lib';
+import type { FimData, MelItem, Settings, Task } from './types';
+import { TaskView } from './TaskView';
+import { Guide } from './Guide';
+import { openFimPdf, pickPdfFolder, pdfFolderName } from './pdfFolder';
+
+/* ------------------------------------------------------------------ router */
+function useHash() {
+  const [hash, setHash] = useState(() => window.location.hash.slice(1) || '/');
+  useEffect(() => {
+    const f = () => setHash(window.location.hash.slice(1) || '/');
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, []);
+  return hash;
+}
+export const go = (path: string) => {
+  window.location.hash = path;
+  window.scrollTo(0, 0);
+};
+
+export type Ctx = {
+  data: FimData;
+  byId: Map<string, Task>;
+  settings: Settings;
+  setSettings: (s: Settings) => void;
+  openPdf: (taskId: string) => void;
+};
+
+/* ------------------------------------------------------------------ app */
+export default function App() {
+  const [data, setData] = useState<FimData | null>(null);
+  const [source, setSource] = useState<Source>('demo');
+  const [err, setErr] = useState('');
+  const [settings, setSettingsState] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...lsGet('settings', {}) }));
+  const [mel, setMel] = useState<MelItem[]>([]);
+  const hash = useHash();
+
+  useEffect(() => {
+    loadData()
+      .then(({ data, source }) => {
+        setData(data);
+        setSource(source);
+      })
+      .catch((e) => setErr(String(e)));
+    kvGet<MelItem[]>('mel').then((m) => m && setMel(m));
+  }, []);
+
+  const setSettings = (s: Settings) => {
+    setSettingsState(s);
+    lsSet('settings', s);
+  };
+
+  const byId = useMemo(() => new Map((data?.tasks || []).map((t) => [t.id, t])), [data]);
+  const index = useMemo(() => (data ? buildIndex(data.tasks) : null), [data]);
+
+  const openPdf = useCallback(
+    async (taskId: string) => {
+      const t = byId.get(taskId);
+      const file = t?.file || `FIM${taskId}.pdf`;
+      if (settings.fimPdfUrl) {
+        window.open(settings.fimPdfUrl.replace(/\{file\}/g, file).replace(/\{id\}/g, taskId), '_blank');
+        return;
+      }
+      const ok = await openFimPdf(file);
+      if (!ok) alert('Link your FIM PDF folder first (Settings), or set a PDF URL template.');
+    },
+    [byId, settings.fimPdfUrl],
+  );
+
+  const loadFile = async (f: File) => {
+    try {
+      const d = JSON.parse(await f.text());
+      if (!validateData(d)) throw new Error('This is not a fim.json made by fim_ingest.py');
+      await kvSet('fim', d);
+      setData(d);
+      setSource('local');
+      go('/');
+    } catch (e) {
+      alert(String(e));
+    }
+  };
+
+  if (err) return <div className="page"><p className="err">Could not load data: {err}</p></div>;
+  if (!data || !index) return <div className="page loading">Loading FIM…</div>;
+
+  const ctx: Ctx = { data, byId, settings, setSettings, openPdf };
+  const [, route, a1] = hash.split('/');
+
+  let body;
+  if (route === 'task' && a1) body = <TaskView ctx={ctx} id={decodeURIComponent(a1)} />;
+  else if (route === 'guide' && a1) body = <Guide ctx={ctx} id={decodeURIComponent(a1)} />;
+  else if (route === 'ata') body = <AtaBrowser ctx={ctx} prefix={a1 ? decodeURIComponent(a1) : ''} mel={mel} />;
+  else if (route === 'settings')
+    body = <SettingsPage ctx={ctx} source={source} onFile={loadFile} mel={mel} setMel={async (m) => { setMel(m); await kvSet('mel', m); }} onClear={async () => { await kvSet('fim', null); location.reload(); }} />;
+  else body = <Home ctx={ctx} index={index} mel={mel} />;
+
+  return (
+    <>
+      <header className="top">
+        <a href="#/" className="brand">
+          <span className="logo">✈</span> FIM Q400
+        </a>
+        <nav>
+          <a href="#/">Search</a>
+          <a href="#/ata">ATA / MEL</a>
+          <a href="#/settings">Settings</a>
+        </nav>
+        <div className="acft" title="Aircraft used for effectivity filtering">
+          {settings.msn ? <>MSN {settings.msn}{settings.reg && ` · ${settings.reg}`}</> : <a href="#/settings" className="warn-link">Set aircraft MSN</a>}
+        </div>
+      </header>
+      {source === 'demo' && (
+        <div className="banner demo">
+          DEMO DATA — invented example tasks only. Load your own <b>fim.json</b> in <a href="#/settings">Settings</a>.
+        </div>
+      )}
+      <main className="page">{body}</main>
+      <footer className="foot">
+        FIM data generated {fmtDate(data.meta.generated)} · newest page revision {fmtDate(data.meta.latestPageRev)} · {data.meta.taskCount} tasks.
+        <br />
+        Navigation aid only. Always work to the current approved FIM / AMM revision for your aircraft.
+      </footer>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ home / search */
+type Mode = 'text' | 'task' | 'mel';
+
+function Home({ ctx, index, mel }: { ctx: Ctx; index: MiniSearch<Doc>; mel: MelItem[] }) {
+  const [mode, setMode] = useState<Mode>(() => lsGet<Mode>('mode', 'text'));
+  const [q, setQ] = useState(() => sessionStorage.getItem('q_' + mode) || '');
+  const [typeF, setTypeF] = useState('');
+  useEffect(() => lsSet('mode', mode), [mode]);
+  useEffect(() => sessionStorage.setItem('q_' + mode, q), [q, mode]);
+
+  const switchMode = (m: Mode) => {
+    setMode(m);
+    setQ(sessionStorage.getItem('q_' + m) || '');
+  };
+
+  const results: Task[] = useMemo(() => {
+    const s = q.trim();
+    if (!s) return [];
+    if (mode === 'task') {
+      const full = normTaskId(s);
+      if (full) return ctx.byId.get(full) ? [ctx.byId.get(full)!] : [];
+      const p = normAtaPrefix(s);
+      return p ? ctx.data.tasks.filter((t) => t.id.startsWith(p)).slice(0, 200) : [];
+    }
+    if (mode === 'mel') {
+      const p = normAtaPrefix(s);
+      const items = mel.filter((m) => m.item.startsWith(p) || m.title.toLowerCase().includes(s.toLowerCase()));
+      const explicit = new Set(items.flatMap((m) => m.tasks));
+      const prefixes = items.length ? items.map((m) => m.ata.slice(0, 5)) : p ? [p.slice(0, 5)] : [];
+      return ctx.data.tasks.filter((t) => explicit.has(t.id) || prefixes.some((x) => x && t.id.startsWith(x))).slice(0, 300);
+    }
+    // text: a typed task number still wins
+    const full = normTaskId(s);
+    if (full && ctx.byId.get(full)) return [ctx.byId.get(full)!];
+    return index
+      .search(s)
+      .slice(0, 80)
+      .map((r) => ctx.byId.get(r.id as string)!)
+      .filter(Boolean);
+  }, [q, mode, ctx, index, mel]);
+
+  const shown = typeF ? results.filter((t) => (t.type || 'Other') === typeF) : results;
+  const types = Array.from(new Set(results.map((t) => t.type || 'Other')));
+
+  const melHits = mode === 'mel' && q.trim() ? mel.filter((m) => m.item.startsWith(normAtaPrefix(q)) || m.title.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 20) : [];
+
+  const placeholder = {
+    text: 'Type the fault or message, e.g. "CABIN PACK HOT", "antiskid", "7109", "pitot heat"',
+    task: 'Type a task number, e.g. TASK 79−30−00−810−806 or 21-60',
+    mel: 'Type an MEL item / ATA, e.g. 21-51-01 or 32',
+  }[mode];
+
+  return (
+    <div>
+      <div className="tabs">
+        <button className={mode === 'text' ? 'on' : ''} onClick={() => switchMode('text')}>🔎 Fault / message</button>
+        <button className={mode === 'mel' ? 'on' : ''} onClick={() => switchMode('mel')}>📘 MEL / ATA</button>
+        <button className={mode === 'task' ? 'on' : ''} onClick={() => switchMode('task')}># Task number</button>
+      </div>
+      <input
+        className="search"
+        autoFocus
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={placeholder}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && results.length === 1) go(`/task/${results[0].id}`);
+        }}
+      />
+      {mode === 'mel' && !mel.length && (
+        <p className="hint">
+          No MEL table loaded: MEL items are matched to FIM tasks by ATA chapter-section (21-51-01 → all 21-51 tasks). Load your MEL map in{' '}
+          <a href="#/settings">Settings</a> for exact item → task links.
+        </p>
+      )}
+      {melHits.length > 0 && (
+        <div className="mel-hits">
+          {melHits.map((m) => (
+            <div key={m.item + m.title} className="mel-hit">
+              <b>MEL {m.item}</b> {m.title} {m.tasks.length > 0 && <span className="muted">· {m.tasks.length} linked FIM task(s)</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      {q.trim() && (
+        <div className="result-bar">
+          <span>{shown.length} task{shown.length === 1 ? '' : 's'}</span>
+          {types.length > 1 && (
+            <span className="chips">
+              <button className={!typeF ? 'chip on' : 'chip'} onClick={() => setTypeF('')}>All</button>
+              {types.map((t) => (
+                <button key={t} className={typeF === t ? 'chip on' : 'chip'} onClick={() => setTypeF(t)}>{t}</button>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+      <TaskList tasks={shown} ctx={ctx} />
+      {!q.trim() && <Recent ctx={ctx} />}
+    </div>
+  );
+}
+
+export function TypeBadge({ type }: { type: string | null }) {
+  return <span className={`badge t-${(type || 'other').toLowerCase()}`}>{type || 'Other'}</span>;
+}
+
+function TaskList({ tasks, ctx }: { tasks: Task[]; ctx: Ctx }) {
+  return (
+    <ul className="tasks">
+      {tasks.map((t) => {
+        const applies = t.sections.some((s) => s.subtasks.some((st) => effApplies(t, st.eff, ctx.settings.msn)));
+        return (
+          <li key={t.id}>
+            <a href={`#/task/${t.id}`} className={applies ? '' : 'na'}>
+              <div className="row1">
+                <TypeBadge type={t.type} />
+                <span className="msg">{t.message || t.title}</span>
+              </div>
+              <div className="row2">
+                <code>TASK {t.id}</code>
+                <span className="muted">ATA {t.chapter} {ATA[t.chapter] || ''}</span>
+                {t.cds.length > 0 && <span className="muted">· CDS {t.cds.slice(0, 3).map((c) => c[0]).join(', ')}{t.cds.length > 3 ? '…' : ''}</span>}
+              </div>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Recent({ ctx }: { ctx: Ctx }) {
+  const recent = lsGet<string[]>('recent', []).map((id) => ctx.byId.get(id)).filter(Boolean) as Task[];
+  const session = lsGet<{ rootTask: string; finished?: string } | null>('guide', null);
+  return (
+    <div className="recent">
+      {session && !session.finished && ctx.byId.get(session.rootTask) && (
+        <a className="resume" href={`#/guide/${session.rootTask}`}>
+          ▶ Resume guided troubleshooting: <b>{ctx.byId.get(session.rootTask)!.message}</b> <code>{session.rootTask}</code>
+        </a>
+      )}
+      {recent.length > 0 && (
+        <>
+          <h3>Recently opened</h3>
+          <TaskList tasks={recent} ctx={ctx} />
+        </>
+      )}
+      <h3>How to use</h3>
+      <ol className="howto">
+        <li>Set the aircraft <b>MSN</b> in Settings so only effective steps are shown.</li>
+        <li>Find the task by <b>fault / message text</b>, <b>MEL or ATA</b>, or <b>task number</b>.</li>
+        <li>Press <b>Start guided troubleshooting</b>: one step at a time, linked FIM tasks open automatically and you return to the parent task.</li>
+        <li>Finish with the Close Out checklist and export the job log.</li>
+      </ol>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ ATA browser */
+function AtaBrowser({ ctx, prefix, mel }: { ctx: Ctx; prefix: string; mel: MelItem[] }) {
+  const tasks = ctx.data.tasks;
+  if (!prefix) {
+    const ch = new Map<string, number>();
+    tasks.forEach((t) => ch.set(t.chapter, (ch.get(t.chapter) || 0) + 1));
+    return (
+      <div>
+        <h2>ATA chapters</h2>
+        <div className="grid">
+          {[...ch.entries()].sort().map(([c, n]) => (
+            <a key={c} href={`#/ata/${c}`} className="tile">
+              <b>{c}</b>
+              <span>{ATA[c] || 'Chapter ' + c}</span>
+              <small>{n} tasks</small>
+            </a>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const inPrefix = tasks.filter((t) => t.id.startsWith(prefix));
+  const depth = prefix.length; // 2 -> sections, 5 -> list
+  const melHere = mel.filter((m) => m.item.startsWith(prefix.slice(0, 5)));
+  if (depth === 2) {
+    const secs = new Map<string, Task[]>();
+    inPrefix.forEach((t) => {
+      const k = t.id.slice(0, 5);
+      secs.set(k, [...(secs.get(k) || []), t]);
+    });
+    return (
+      <div>
+        <p className="crumbs"><a href="#/ata">ATA</a> › {prefix}</p>
+        <h2>ATA {prefix} — {ATA[prefix] || ''}</h2>
+        <div className="grid">
+          {[...secs.entries()].sort().map(([k, ts]) => (
+            <a key={k} href={`#/ata/${k}`} className="tile">
+              <b>{k}</b>
+              <span>{ts[0].message}{ts.length > 1 ? ' …' : ''}</span>
+              <small>{ts.length} tasks</small>
+            </a>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <p className="crumbs"><a href="#/ata">ATA</a> › <a href={`#/ata/${prefix.slice(0, 2)}`}>{prefix.slice(0, 2)}</a> › {prefix}</p>
+      <h2>ATA {prefix}</h2>
+      {melHere.length > 0 && (
+        <div className="mel-hits">
+          {melHere.map((m) => <div key={m.item} className="mel-hit"><b>MEL {m.item}</b> {m.title}</div>)}
+        </div>
+      )}
+      <TaskList tasks={inPrefix} ctx={ctx} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ settings */
+function SettingsPage({
+  ctx,
+  source,
+  onFile,
+  mel,
+  setMel,
+  onClear,
+}: {
+  ctx: Ctx;
+  source: Source;
+  onFile: (f: File) => void;
+  mel: MelItem[];
+  setMel: (m: MelItem[]) => void;
+  onClear: () => void;
+}) {
+  const s = ctx.settings;
+  const set = (k: keyof Settings) => (e: React.ChangeEvent<HTMLInputElement>) => ctx.setSettings({ ...s, [k]: e.target.value });
+  const [folder, setFolder] = useState<string | null>(null);
+  useEffect(() => {
+    pdfFolderName().then(setFolder);
+  }, []);
+  return (
+    <div className="settings">
+      <h2>Aircraft</h2>
+      <div className="form">
+        <label>Aircraft MSN (serial)<input value={s.msn} onChange={set('msn')} placeholder="e.g. 4321 or 095" inputMode="numeric" /></label>
+        <label>Registration<input value={s.reg} onChange={set('reg')} placeholder="e.g. 7T-VCx" /></label>
+        <label>Engineer / licence no.<input value={s.engineer} onChange={set('engineer')} placeholder="Name, licence" /></label>
+      </div>
+      <p className="hint">The MSN filters the "**ON A/C …" effectivity blocks. Leave empty to show every variant.</p>
+
+      <h2>FIM data</h2>
+      <p>
+        Source: <b>{source === 'demo' ? 'Demo (invented examples)' : source === 'local' ? 'Your fim.json (stored in this browser)' : 'Server copy (data/fim.json)'}</b> ·{' '}
+        {ctx.data.meta.taskCount} tasks · generated {fmtDate(ctx.data.meta.generated)}
+      </p>
+      <label className="file">
+        Load fim.json…
+        <input type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+      </label>
+      {source === 'local' && <button className="ghost" onClick={onClear}>Remove stored FIM data</button>}
+      <p className="hint">
+        Make fim.json on your PC with <code>python ingest/fim_ingest.py "C:\…\FIM Q400" -o fim.json</code>. It is stored only in this browser (IndexedDB) and is never uploaded.
+      </p>
+
+      <h2>MEL map (optional)</h2>
+      <p>{mel.length ? `${mel.length} MEL items loaded.` : 'No MEL table loaded.'}</p>
+      <label className="file">
+        Load MEL CSV…
+        <input type="file" accept=".csv,.txt" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setMel(parseMelCsv(await f.text())); }} />
+      </label>
+      <p className="hint">CSV columns: <code>mel_item, title, ata, fim_tasks</code> (fim_tasks separated by spaces or |). Example:<br /><code>21-51-01,Air Cycle Machine,21-51,21-60-00-810-801|21-60-00-810-809</code></p>
+
+      <h2>Original documents</h2>
+      <p>FIM PDF folder: <b>{folder || 'not linked'}</b></p>
+      <button onClick={async () => setFolder(await pickPdfFolder())}>Link FIM PDF folder…</button>
+      <p className="hint">Chrome / Edge only. Lets "Open original PDF" show the source page straight from your folder.</p>
+      <div className="form">
+        <label>FIM PDF URL template<input value={s.fimPdfUrl} onChange={set('fimPdfUrl')} placeholder="https://intranet/fim/{file}" /></label>
+        <label>AMM link template<input value={s.ammUrl} onChange={set('ammUrl')} placeholder="https://intranet/amm?task={id}" /></label>
+        <label>WM link template<input value={s.wmUrl} onChange={set('wmUrl')} placeholder="https://intranet/wm/{id}" /></label>
+      </div>
+      <p className="hint">Use {'{id}'} (21-25-09-000-801), {'{compact}'} (2125090000801 without dashes) or {'{file}'} (FIM PDF file name).</p>
+    </div>
+  );
+}

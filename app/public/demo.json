@@ -1,0 +1,457 @@
+{
+ "meta": {
+  "app": "FIM Q400",
+  "generated": "2026-12-21T00:00:00",
+  "taskCount": 3,
+  "latestPageRev": "2026-01-01",
+  "oldestPageRev": "2026-01-01",
+  "demo": true
+ },
+ "tasks": [
+  {
+   "id": "21-99-00-810-901",
+   "ata": "21-99-00",
+   "chapter": "21",
+   "title": "DEMO COOLING FAIL (Caution) - Fault Isolation",
+   "message": "DEMO COOLING FAIL",
+   "type": "Caution",
+   "rev": "2026-01-01",
+   "cds": [],
+   "links": [
+    "21-99-00-810-902"
+   ],
+   "linkedFrom": [],
+   "effMap": {
+    "001-200": [
+     [
+      1,
+      200
+     ]
+    ],
+    "201-999": [
+     [
+      201,
+      999
+     ]
+    ]
+   },
+   "sections": [
+    {
+     "num": 1,
+     "name": "General",
+     "role": "info",
+     "subtasks": [
+      {
+       "id": null,
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "DEMO ONLY - invented example. This procedure is used when the DEMO COOLING FAIL caution comes on."
+        },
+        {
+         "label": "B.",
+         "text": "Possible causes:\n\u2022 Demo sensor\n\u2022 Demo wiring\n\u2022 Demo controller"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 2,
+     "name": "Job Set-Up Information",
+     "role": "setup",
+     "subtasks": [
+      {
+       "id": "21-99-00-946-901",
+       "blocks": [],
+       "pre": [
+        {
+         "kind": "TEXT",
+         "text": "REFERENCE                     DESIGNATION\nDEMO AMM TASK 99-00-00-000-901   Invented reference (demo)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 3,
+     "name": "Fault Confirmation",
+     "role": "confirm",
+     "subtasks": [
+      {
+       "id": "21-99-00-810-901",
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "Do a power-up test of the demo system (Refer to AMM TASK 99-00-00-700-901)."
+        },
+        {
+         "label": "B.",
+         "text": "If the DEMO SENSOR status message also shows, do the procedure for it first (Refer to FIM TASK 21-99-00-810-902).",
+         "refs": [
+          {
+           "doc": "FIM",
+           "id": "21-99-00-810-902"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 4,
+     "name": "Fault Isolation",
+     "role": "isolate",
+     "subtasks": [
+      {
+       "id": "21-99-00-810-902",
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "Replace the part that follows:",
+         "children": [
+          {
+           "label": "(1)",
+           "text": "Replace the demo controller (Refer to AMM TASK 99-00-00-000-901 and AMM TASK 99-00-00-400-901). Do the Close Out.",
+           "refs": [
+            {
+             "doc": "AMM",
+             "id": "99-00-00-000-901"
+            },
+            {
+             "doc": "AMM",
+             "id": "99-00-00-400-901"
+            }
+           ],
+           "closeout": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "21-99-00-760-901",
+       "eff": "001-200",
+       "blocks": [
+        {
+         "label": "B.",
+         "text": "If the fault continues, do the wiring checks that follow:",
+         "eff": "001-200",
+         "children": [
+          {
+           "label": "(1)",
+           "text": "Do a continuity test between the demo breaker and the demo sensor (Refer to WM 99-00-00-1):",
+           "eff": "001-200",
+           "table": "DEMO CB            DEMO-P1\nA1                 1\nA2                 2",
+           "refs": [
+            {
+             "doc": "WM",
+             "id": "99-00-00-1"
+            }
+           ]
+          },
+          {
+           "label": "(2)",
+           "text": "If the wiring is unserviceable, repair it. Do the Close Out.",
+           "eff": "001-200",
+           "closeout": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "21-99-00-760-902",
+       "eff": "201-999",
+       "blocks": [
+        {
+         "label": "B.",
+         "text": "If the fault continues, do the wiring checks that follow (later aircraft):",
+         "eff": "201-999",
+         "children": [
+          {
+           "label": "(1)",
+           "text": "Do a continuity test between the demo breaker and the demo relay (Refer to WM 99-00-00-1A):",
+           "eff": "201-999",
+           "table": "DEMO CB            DEMO-K1\nB1                 C1",
+           "refs": [
+            {
+             "doc": "WM",
+             "id": "99-00-00-1A"
+            }
+           ]
+          },
+          {
+           "label": "(2)",
+           "text": "If the wiring is unserviceable, repair it. Do the Close Out.",
+           "eff": "201-999",
+           "closeout": true
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 5,
+     "name": "Close Out",
+     "role": "closeout",
+     "subtasks": [
+      {
+       "id": "21-99-00-941-901",
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "Make sure that the DEMO indication is no longer shown."
+        },
+        {
+         "label": "B.",
+         "text": "Remove all tools and materials from the work area."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "file": "FIM21-99-00-810-901.pdf"
+  },
+  {
+   "id": "21-99-00-810-902",
+   "ata": "21-99-00",
+   "chapter": "21",
+   "title": "DEMO SENSOR (Status) - Fault Isolation",
+   "message": "DEMO SENSOR",
+   "type": "Status",
+   "rev": "2026-01-01",
+   "cds": [
+    [
+     "9A01",
+     "DEMO CODE"
+    ]
+   ],
+   "links": [],
+   "linkedFrom": [
+    "21-99-00-810-901",
+    "32-99-00-810-901"
+   ],
+   "effMap": {},
+   "sections": [
+    {
+     "num": 1,
+     "name": "General",
+     "role": "info",
+     "subtasks": [
+      {
+       "id": null,
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "DEMO ONLY - invented example. Shown when the demo sensor reports out of range."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 2,
+     "name": "Job Set-Up Information",
+     "role": "setup",
+     "subtasks": [
+      {
+       "id": "21-99-00-946-901",
+       "blocks": [],
+       "pre": [
+        {
+         "kind": "TEXT",
+         "text": "REFERENCE                     DESIGNATION\nDEMO AMM TASK 99-00-00-000-901   Invented reference (demo)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 3,
+     "name": "Fault Confirmation",
+     "role": "confirm",
+     "subtasks": [
+      {
+       "id": "21-99-00-810-901",
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "Read the demo fault code on the maintenance display."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 4,
+     "name": "Fault Isolation",
+     "role": "isolate",
+     "subtasks": [
+      {
+       "id": "21-99-00-810-903",
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "Clean and reconnect the demo sensor connector. Do the Close Out.",
+         "closeout": true
+        },
+        {
+         "label": "B.",
+         "text": "If the fault continues, replace the demo sensor (Refer to AMM TASK 99-00-00-000-902). Do the Close Out.",
+         "closeout": true,
+         "refs": [
+          {
+           "doc": "AMM",
+           "id": "99-00-00-000-902"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 5,
+     "name": "Close Out",
+     "role": "closeout",
+     "subtasks": [
+      {
+       "id": "21-99-00-941-901",
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "Make sure that the DEMO indication is no longer shown."
+        },
+        {
+         "label": "B.",
+         "text": "Remove all tools and materials from the work area."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "file": "FIM21-99-00-810-902.pdf"
+  },
+  {
+   "id": "32-99-00-810-901",
+   "ata": "32-99-00",
+   "chapter": "32",
+   "title": "DEMO BRAKE ADVISORY (Advisory) - Fault Isolation",
+   "message": "DEMO BRAKE ADVISORY",
+   "type": "Advisory",
+   "rev": "2026-01-01",
+   "cds": [],
+   "links": [
+    "21-99-00-810-902"
+   ],
+   "linkedFrom": [],
+   "effMap": {},
+   "sections": [
+    {
+     "num": 1,
+     "name": "General",
+     "role": "info",
+     "subtasks": [
+      {
+       "id": null,
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "DEMO ONLY - invented example for the landing gear chapter."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 2,
+     "name": "Job Set-Up Information",
+     "role": "setup",
+     "subtasks": [
+      {
+       "id": "32-99-00-946-901",
+       "blocks": [],
+       "pre": [
+        {
+         "kind": "TEXT",
+         "text": "REFERENCE                     DESIGNATION\nDEMO AMM TASK 99-00-00-000-901   Invented reference (demo)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 3,
+     "name": "Fault Confirmation",
+     "role": "confirm",
+     "subtasks": [
+      {
+       "id": "32-99-00-810-901",
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "Confirm that the DEMO BRAKE advisory is on with hydraulic power on."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 4,
+     "name": "Fault Isolation",
+     "role": "isolate",
+     "subtasks": [
+      {
+       "id": "32-99-00-810-902",
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "If the message is DEMO SENSOR, do its procedure (Refer to FIM TASK 21-99-00-810-902). Do the Close Out.",
+         "closeout": true,
+         "refs": [
+          {
+           "doc": "FIM",
+           "id": "21-99-00-810-902"
+          }
+         ]
+        },
+        {
+         "label": "B.",
+         "text": "Otherwise replace the demo brake unit. Do the Close Out.",
+         "closeout": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "num": 5,
+     "name": "Close Out",
+     "role": "closeout",
+     "subtasks": [
+      {
+       "id": "32-99-00-941-901",
+       "blocks": [
+        {
+         "label": "A.",
+         "text": "Make sure that the DEMO indication is no longer shown."
+        },
+        {
+         "label": "B.",
+         "text": "Remove all tools and materials from the work area."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "file": "FIM32-99-00-810-901.pdf"
+  }
+ ]
+}

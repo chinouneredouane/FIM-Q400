@@ -1,0 +1,233 @@
+import MiniSearch from 'minisearch';
+import type { Block, FimData, MelItem, Settings, Step, Task } from './types';
+
+/* ------------------------------------------------------------------ ids */
+export const ID_FULL = /(\d\d)[\s\-\u2212\u2013]?(\d\d)[\s\-\u2212\u2013]?(\d\d)[\s\-\u2212\u2013]?(\d{3})[\s\-\u2212\u2013]?(\d{3})/;
+
+/** "TASK 79−30−00−810−806" / "7930008108 06" -> "79-30-00-810-806" */
+export function normTaskId(s: string): string | null {
+  const m = s.match(ID_FULL);
+  return m ? `${m[1]}-${m[2]}-${m[3]}-${m[4]}-${m[5]}` : null;
+}
+
+/** "21-51-01", "21 51", "2151", "21" -> "21-51-01" style prefix used for ATA / MEL lookups */
+export function normAtaPrefix(s: string): string {
+  const digits = s.replace(/[^0-9]/g, '').slice(0, 6);
+  return digits.replace(/(\d\d)(?=\d)/g, '$1-');
+}
+
+/* ------------------------------------------------------------------ storage */
+const DB = 'fim-q400';
+function idb(): Promise<IDBDatabase> {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+export async function kvGet<T>(key: string): Promise<T | undefined> {
+  try {
+    const db = await idb();
+    return await new Promise((res, rej) => {
+      const q = db.transaction('kv').objectStore('kv').get(key);
+      q.onsuccess = () => res(q.result as T);
+      q.onerror = () => rej(q.error);
+    });
+  } catch {
+    return undefined;
+  }
+}
+export async function kvSet(key: string, val: unknown) {
+  try {
+    const db = await idb();
+    await new Promise<void>((res, rej) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(val, key);
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+    });
+  } catch {
+    /* storage unavailable: app still works for this visit */
+  }
+}
+
+export function lsGet<T>(key: string, def: T): T {
+  try {
+    const v = localStorage.getItem(key);
+    return v ? (JSON.parse(v) as T) : def;
+  } catch {
+    return def;
+  }
+}
+export function lsSet(key: string, v: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* ignore */
+  }
+}
+
+export const DEFAULT_SETTINGS: Settings = { msn: '', engineer: '', reg: '', ammUrl: '', wmUrl: '', fimPdfUrl: '' };
+
+/* ------------------------------------------------------------------ data loading */
+export type Source = 'local' | 'server' | 'demo';
+
+export async function loadData(): Promise<{ data: FimData; source: Source }> {
+  const cached = await kvGet<FimData>('fim');
+  if (cached?.tasks?.length) return { data: cached, source: 'local' };
+  try {
+    const r = await fetch(`${import.meta.env.BASE_URL}data/fim.json`, { cache: 'no-cache' });
+    if (r.ok) {
+      const d = JSON.parse(await r.text()) as FimData;
+      if (d?.tasks?.length) return { data: d, source: 'server' };
+    }
+  } catch {
+    /* no server copy */
+  }
+  const r = await fetch(`${import.meta.env.BASE_URL}demo.json`);
+  return { data: (await r.json()) as FimData, source: 'demo' };
+}
+
+export function validateData(d: unknown): d is FimData {
+  const x = d as FimData;
+  return !!x && Array.isArray(x.tasks) && !!x.meta && x.tasks.every((t) => typeof t.id === 'string');
+}
+
+/* ------------------------------------------------------------------ MEL map (CSV) */
+export function parseMelCsv(text: string): MelItem[] {
+  const rows = text.split(/\r?\n/).filter((l) => l.trim());
+  if (!rows.length) return [];
+  const split = (l: string) => {
+    const out: string[] = [];
+    let cur = '';
+    let q = false;
+    for (const ch of l) {
+      if (ch === '"') q = !q;
+      else if ((ch === ',' || ch === ';') && !q) {
+        out.push(cur.trim());
+        cur = '';
+      } else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const head = split(rows[0]).map((h) => h.toLowerCase());
+  const hasHead = head.some((h) => /mel|item|title|ata|task/.test(h));
+  const idx = (re: RegExp, def: number) => {
+    const i = head.findIndex((h) => re.test(h));
+    return hasHead && i >= 0 ? i : def;
+  };
+  const iItem = idx(/mel|item/, 0);
+  const iTitle = idx(/title|desc|system/, 1);
+  const iAta = idx(/^ata/, 2);
+  const iTasks = idx(/fim|task/, 3);
+  return rows.slice(hasHead ? 1 : 0).map((l) => {
+    const c = split(l);
+    const tasks = (c[iTasks] || '')
+      .split(/[\s|/]+/)
+      .map((x) => normTaskId(x))
+      .filter(Boolean) as string[];
+    const item = normAtaPrefix(c[iItem] || '') || c[iItem];
+    return { item, title: c[iTitle] || '', ata: normAtaPrefix(c[iAta] || item), tasks };
+  });
+}
+
+/* ------------------------------------------------------------------ effectivity */
+export function effApplies(task: Task, eff: string | undefined, msn: string): boolean {
+  if (!eff || !msn) return true;
+  const n = parseInt(msn, 10);
+  if (!Number.isFinite(n)) return true;
+  const ranges = task.effMap[eff];
+  if (!ranges) return true;
+  return ranges.some(([a, b]) => n >= a && n <= b);
+}
+
+/* ------------------------------------------------------------------ search */
+export type Doc = { id: string; title: string; message: string; type: string; cds: string; general: string; body: string };
+
+function blockText(b: Block): string {
+  return [b.text, b.table || '', ...(b.notes || []).map((n) => n.text), ...(b.children || []).map(blockText)].join(' ');
+}
+
+export function buildIndex(tasks: Task[]) {
+  const ms = new MiniSearch<Doc>({
+    fields: ['id', 'title', 'message', 'type', 'cds', 'general', 'body'],
+    storeFields: ['id'],
+    searchOptions: {
+      boost: { message: 5, title: 3, cds: 4, id: 3, general: 1.2, body: 0.4 },
+      prefix: true,
+      fuzzy: 0.15,
+      combineWith: 'AND',
+    },
+    tokenize: (s) => s.toLowerCase().split(/[\s,.;:()[\]/"']+/).filter(Boolean),
+  });
+  ms.addAll(
+    tasks.map((t) => {
+      const general = t.sections.filter((s) => s.role === 'info').flatMap((s) => s.subtasks.flatMap((st) => st.blocks.map(blockText)));
+      const body = t.sections.filter((s) => s.role !== 'info').flatMap((s) => s.subtasks.flatMap((st) => st.blocks.map(blockText)));
+      return {
+        id: t.id,
+        title: t.title,
+        message: t.message,
+        type: t.type || '',
+        cds: t.cds.map(([c, n]) => `${c} ${n}`).join(' '),
+        general: general.join(' '),
+        body: body.join(' '),
+      };
+    }),
+  );
+  return ms;
+}
+
+/* ------------------------------------------------------------------ guided steps */
+export function flattenSteps(task: Task, msn: string): Step[] {
+  const steps: Step[] = [];
+  const order: Record<string, number> = { confirm: 1, isolate: 2, closeout: 3 };
+  const secs = task.sections.filter((s) => order[s.role]);
+  for (const s of secs) {
+    for (const st of s.subtasks) {
+      if (!effApplies(task, st.eff, msn)) continue;
+      const walk = (b: Block, ctx: string[], path: string) => {
+        if (!effApplies(task, b.eff, msn)) return;
+        const label = path ? `${path}${b.label}` : b.label;
+        if (b.children?.length) {
+          // a parent with its own action (table / refs / close-out) is also a step
+          if (b.table || b.closeout || (b.refs?.length && !/follow(s|ing)?:\s*$/.test(b.text))) {
+            steps.push(mk(b, ctx, label));
+          }
+          b.children.forEach((c) => walk(c, [...ctx, `${b.label} ${b.text}`], label));
+        } else steps.push(mk(b, ctx, label));
+      };
+      const mk = (b: Block, ctx: string[], label: string): Step => ({
+        key: `${task.id}|${s.num}|${st.id}|${label}|${steps.length}`,
+        taskId: task.id,
+        role: s.role,
+        section: `${s.num}. ${s.name}`,
+        subtaskId: st.id,
+        label,
+        context: ctx,
+        text: b.text,
+        table: b.table,
+        notes: b.notes,
+        refs: b.refs || [],
+        closeout: !!b.closeout,
+        eff: b.eff || st.eff,
+      });
+      st.blocks.forEach((b) => walk(b, [], ''));
+    }
+  }
+  return steps;
+}
+
+export function refUrl(settings: Settings, doc: string, id: string): string | null {
+  const tpl = doc === 'AMM' ? settings.ammUrl : doc === 'WM' ? settings.wmUrl : '';
+  if (!tpl) return null;
+  return tpl.replace(/\{id\}/g, id).replace(/\{compact\}/g, id.replace(/-/g, ''));
+}
+
+export function fmtDate(iso: string | null | undefined) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  return isNaN(+d) ? iso : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: '2-digit' });
+}

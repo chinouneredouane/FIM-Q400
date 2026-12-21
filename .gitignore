@@ -1,0 +1,14 @@
+# ---- FIM content: never commit (manufacturer copyright) ----
+*.pdf
+fim.json
+fim_report.json
+*_report.json
+app/public/data/
+data/
+
+# ---- build ----
+node_modules/
+app/dist/
+__pycache__/
+*.pyc
+.DS_Store
