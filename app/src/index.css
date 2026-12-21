@@ -215,3 +215,7 @@ pre.proc { white-space: pre-wrap; font-size: .88rem; margin: 0; }
 
 a.mel-hit { display: block; color: var(--text); text-decoration: none; }
 a.mel-hit:hover { background: #24351f; }
+
+.logo-img { vertical-align: -7px; border-radius: 6px; margin-right: 4px; }
+.unlock-logo { display: block; margin: 0 auto 10px; width: 120px; height: 120px; border-radius: 26px; box-shadow: 0 8px 30px rgba(0,0,0,.4); margin-bottom: 10px; }
+.brand { display: inline-flex; align-items: center; gap: 6px; }

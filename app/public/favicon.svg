@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0f1b2d"/><path d="M8 36l20-4 8-18h6l-4 18 14-2 4-6h4l-2 10 2 10h-4l-4-6-14-2 4 18h-6l-8-18-20-4z" fill="#f5b700"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#16325e"/>
+      <stop offset="1" stop-color="#0a1a33"/>
+    </radialGradient>
+    <linearGradient id="y" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd84a"/>
+      <stop offset="1" stop-color="#f2b400"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g fill="url(#y)">
+    <!-- wing: long, straight, slightly tapered (high-wing turboprop) -->
+    <path d="M58 196 L454 196 L452 214 Q450 222 440 223 L276 232 L236 232 L72 223 Q62 222 60 214 Z"/>
+    <!-- engine nacelles, extending forward and aft of the wing -->
+    <rect x="160" y="150" width="26" height="110" rx="12"/>
+    <rect x="326" y="150" width="26" height="110" rx="12"/>
+    <!-- fuselage: long and slender with a pointed nose -->
+    <path d="M256 52 C268 52 274 70 274 96 L274 372 C274 392 266 410 256 430 C246 410 238 392 238 372 L238 96 C238 70 244 52 256 52 Z"/>
+    <!-- T-tail horizontal stabilizer -->
+    <path d="M178 404 L334 404 L332 418 Q330 425 320 425 L192 425 Q182 425 180 418 Z"/>
+  </g>
+  <!-- six-blade propeller discs -->
+  <g stroke="#ffd84a" stroke-linecap="round">
+    <line x1="129" y1="148" x2="217" y2="148" stroke-width="5" opacity=".9"/>
+    <line x1="295" y1="148" x2="383" y2="148" stroke-width="5" opacity=".9"/>
+  </g>
+  <g fill="#ffd84a"><circle cx="173" cy="148" r="8"/><circle cx="339" cy="148" r="8"/></g>
+  <!-- cockpit windows -->
+  <path d="M248 84 Q256 76 264 84 L262 92 Q256 88 250 92 Z" fill="#0a1a33"/>
+  <text x="256" y="486" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="54" fill="#ffd84a" letter-spacing="4">Q400</text>
+</svg>

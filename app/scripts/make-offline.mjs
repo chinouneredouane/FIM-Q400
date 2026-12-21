@@ -29,6 +29,9 @@ let html = fs.readFileSync('offline-build/index.html', 'utf8');
 html = html.replace(/\s*<link rel="manifest"[^>]*>/, '');
 const icon = fs.readFileSync('public/favicon.svg', 'utf8');
 html = html.replace(/href="\.\/favicon\.svg"/, `href="data:image/svg+xml,${encodeURIComponent(icon)}"`);
+html = html.split('./favicon.svg').join(`data:image/svg+xml,${encodeURIComponent(icon)}`);
+const touch = fs.readFileSync('public/apple-touch-icon.png').toString('base64');
+html = html.replace(/href="\.\/apple-touch-icon\.png"/, `href="data:image/png;base64,${touch}"`);
 // "</" is escaped so the JSON can never close the script tag early
 const json = JSON.stringify(data).replace(/<\//g, '<\\/');
 html = html.replace('</body>', `<script id="fim-data" type="application/json">${json}</script>\n</body>`);

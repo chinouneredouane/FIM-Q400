@@ -133,7 +133,7 @@ export default function App() {
     <>
       <header className="top">
         <a href="#/" className="brand">
-          <span className="logo">✈</span> FIM Q400
+          <img className="logo-img" src="./favicon.svg" alt="" width="28" height="28" /> FIM Q400
         </a>
         <nav>
           <a href="#/" className={route === '' || route === undefined || route === 'task' || route === 'guide' ? 'on' : ''}>🔧 FIM</a>
@@ -179,7 +179,7 @@ function Unlock({ onUnlock, onFile }: { onUnlock: (d: FimData) => void; onFile: 
   };
   return (
     <div className="unlock">
-      <div className="brand big"><span className="logo">✈</span> FIM Q400</div>
+      <div className="brand big"><img className="logo-img" src="./favicon.svg" alt="" width="28" height="28" /> FIM Q400</div>
       <p>Dash 8-400 Fault Isolation Manual — guided troubleshooting</p>
       <form onSubmit={(e) => { e.preventDefault(); go(); }}>
         <input autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="Station access code" autoComplete="off" spellCheck={false} />
