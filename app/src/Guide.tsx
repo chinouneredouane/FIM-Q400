@@ -3,6 +3,7 @@ import type { Ctx } from './App';
 import { TypeBadge, go } from './App';
 import { Notes, RefLink, RichText } from './Content';
 import { flattenSteps, lsGet, lsSet } from './lib';
+import { AtlModal } from './Atl';
 import type { GuideSession, LogEntry, Step } from './types';
 
 const now = () => new Date().toISOString();
@@ -24,6 +25,7 @@ export function Guide({ ctx, id }: { ctx: Ctx; id: string }) {
   const coSteps = firstCO >= 0 ? steps.slice(firstCO) : [];
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [endReason, setEndReason] = useState<'fixed' | 'exhausted' | null>(null);
+  const [showAtl, setShowAtl] = useState(false);
 
   if (!task) {
     return (
@@ -35,8 +37,16 @@ export function Guide({ ctx, id }: { ctx: Ctx; id: string }) {
     );
   }
 
-  function log(action: string, step?: Step) {
-    return { t: now(), taskId: frame.taskId, step: step ? `${step.section} ${step.label}` : '-', action } as LogEntry;
+  function log(action: string, step?: Step, kind: LogEntry['kind'] = 'other') {
+    return {
+      t: now(),
+      taskId: frame.taskId,
+      step: step ? `${step.section} ${step.label}` : '-',
+      action,
+      kind,
+      text: step?.text,
+      refs: step?.refs,
+    } as LogEntry;
   }
   function setIdx(idx: number, entry?: LogEntry) {
     setS((p) => ({
@@ -50,7 +60,7 @@ export function Guide({ ctx, id }: { ctx: Ctx; id: string }) {
     setS((p) => ({
       ...p,
       stack: [...p.stack, { taskId, idx: 0 }],
-      log: [...p.log, log(`Went to FIM TASK ${taskId}`, step)],
+      log: [...p.log, log(`Went to FIM TASK ${taskId}`, step, 'sub')],
     }));
     setEndReason(null);
     window.scrollTo(0, 0);
@@ -131,15 +141,15 @@ export function Guide({ ctx, id }: { ctx: Ctx; id: string }) {
               ))}
             {step.closeout ? (
               <>
-                <button className="ok" onClick={() => { setEndReason('fixed'); setIdx(workSteps, log('Fault corrected → Close Out', step)); }}>
+                <button className="ok" onClick={() => { setEndReason('fixed'); setIdx(workSteps, log('Fault corrected → Close Out', step, 'fixed')); }}>
                   ✅ Done — fault corrected → Close Out
                 </button>
-                <button className="cont" onClick={() => setIdx(idx + 1, log('Not applicable / fault continues', step))}>
+                <button className="cont" onClick={() => setIdx(idx + 1, log('Not applicable / fault continues', step, 'na'))}>
                   ❌ Not applicable / fault continues → next
                 </button>
               </>
             ) : (
-              <button className="primary" onClick={() => setIdx(idx + 1, log('Done', step))}>Done → next step</button>
+              <button className="primary" onClick={() => setIdx(idx + 1, log('Done', step, 'done'))}>Done → next step</button>
             )}
           </div>
           <div className="g-nav">
@@ -157,10 +167,12 @@ export function Guide({ ctx, id }: { ctx: Ctx; id: string }) {
         <div className="closeout">
           {endReason !== 'fixed' && (
             <div className="note n-caution">
-              <b>End of the fault isolation steps.</b> If the fault is not corrected, re-check the fault confirmation, the effectivity (MSN), the linked tasks and the wiring, then contact your engineering / MCC.
+              <b>End of the fault isolation steps.</b> If the fault is not corrected, re-check the fault confirmation, the effectivity number, the linked tasks and the wiring, then contact your engineering / MCC.
             </div>
           )}
           <h2>Close Out</h2>
+          <button className="atl-btn" onClick={() => setShowAtl(true)}>📝 ATL entry (tech log text)</button>
+          {showAtl && <AtlModal ctx={ctx} taskId={s.rootTask} session={s} onClose={() => setShowAtl(false)} />}
           {coSteps.map((c) => (
             <label key={c.key} className="check">
               <input type="checkbox" checked={!!checked[c.key]} onChange={(e) => setChecked({ ...checked, [c.key]: e.target.checked })} />
@@ -229,11 +241,12 @@ function LogTable({ log }: { log: LogEntry[] }) {
 }
 
 function Summary({ ctx, s, restart }: { ctx: Ctx; s: GuideSession; restart: () => void }) {
+  const [showAtl, setShowAtl] = useState(true);
   const root = ctx.byId.get(s.rootTask);
   const st = ctx.settings;
   const text = [
     'FIM Q400 — troubleshooting job log',
-    `Aircraft: MSN ${st.msn || '-'}  REG ${st.reg || '-'}`,
+    `Aircraft: REG ${st.reg || '-'}  EFF ${st.msn || '-'}`,
     `Engineer: ${st.engineer || '-'}`,
     `Fault: ${root?.title || s.rootTask}`,
     `Task: FIM TASK ${s.rootTask}  (page rev ${root?.rev || '-'})`,
@@ -252,6 +265,8 @@ function Summary({ ctx, s, restart }: { ctx: Ctx; s: GuideSession; restart: () =
   return (
     <div className="summary">
       <h1>Troubleshooting complete</h1>
+      {showAtl && <AtlModal ctx={ctx} taskId={s.rootTask} session={s} onClose={() => setShowAtl(false)} />}
+      <button className="atl-btn" onClick={() => setShowAtl(true)}>📝 ATL entry (tech log text)</button>
       <pre className="table">{text}</pre>
       <div className="g-actions">
         <button className="primary" onClick={download}>⬇ Download log (.txt)</button>

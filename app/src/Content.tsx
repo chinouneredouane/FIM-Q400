@@ -61,7 +61,7 @@ export function BlockView({ b, ctx, task, msn }: { b: Block; ctx: Ctx; task: Tas
   const effOk = !b.eff || !msn || (task.effMap[b.eff] ? task.effMap[b.eff].some(([a, z]) => +msn >= a && +msn <= z) : true);
   return (
     <div className={`blk ${effOk ? '' : 'not-eff'}`}>
-      {b.eff && <div className="eff">ON A/C {b.eff}{!effOk && ' — not applicable to MSN ' + msn}</div>}
+      {b.eff && <div className="eff">ON A/C {b.eff}{!effOk && ' — not applicable to A/C ' + msn}</div>}
       <div className="blk-line">
         <span className="lbl">{b.label}</span>
         <span>

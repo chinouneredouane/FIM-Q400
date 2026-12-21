@@ -137,7 +137,7 @@ export default function App() {
           <a href="#/settings">Settings</a>
         </nav>
         <div className="acft" title="Aircraft used for effectivity filtering">
-          {settings.msn ? <>MSN {settings.msn}{settings.reg && ` · ${settings.reg}`}</> : <a href="#/settings" className="warn-link">Set aircraft MSN</a>}
+          {settings.msn || settings.reg ? <>{settings.reg || 'A/C'}{settings.msn && ` · EFF ${settings.msn}`}</> : <a href="#/settings" className="warn-link">Set aircraft</a>}
         </div>
       </header>
       {source === 'demo' && (
@@ -370,7 +370,7 @@ function Recent({ ctx }: { ctx: Ctx }) {
       </div>
       <h3>How to use</h3>
       <ol className="howto">
-        <li>Set the aircraft <b>MSN</b> in Settings so only effective steps are shown.</li>
+        <li>Set the aircraft registration and <b>FIM effectivity number</b> in Settings so only effective steps are shown.</li>
         <li>Find the task by <b>fault / message text</b>, <b>MEL or ATA</b>, or <b>task number</b>.</li>
         <li>Press <b>Start guided troubleshooting</b>: one step at a time, linked FIM tasks open automatically and you return to the parent task.</li>
         <li>Finish with the Close Out checklist and export the job log.</li>
@@ -465,11 +465,11 @@ function SettingsPage({
     <div className="settings">
       <h2>Aircraft</h2>
       <div className="form">
-        <label>Aircraft MSN (serial)<input value={s.msn} onChange={set('msn')} placeholder="e.g. 4321 or 095" inputMode="numeric" /></label>
+        <label>FIM effectivity number (A/C no.)<input value={s.msn} onChange={set('msn')} placeholder="e.g. 095" inputMode="numeric" /></label>
         <label>Registration<input value={s.reg} onChange={set('reg')} placeholder="e.g. 7T-VCx" /></label>
         <label>Engineer / licence no.<input value={s.engineer} onChange={set('engineer')} placeholder="Name, licence" /></label>
       </div>
-      <p className="hint">The MSN filters the "**ON A/C …" effectivity blocks. Leave empty to show every variant.</p>
+      <p className="hint">This is the aircraft's <b>FIM effectivity number</b> used in the "**ON A/C 001, 003-004…" blocks (see the FIM / AMM effectivity cross-reference list for your fleet). It is <b>not</b> the MSN (4xxx). Leave it empty to show every variant.</p>
 
       <h2>FIM data</h2>
       <p>

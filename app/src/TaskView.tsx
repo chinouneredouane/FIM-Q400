@@ -4,11 +4,13 @@ import { TypeBadge, go } from './App';
 import { ATA } from './ata';
 import { BlockView, Notes, RefLink } from './Content';
 import { effApplies, flattenSteps, fmtDate, lsGet, lsSet } from './lib';
+import { AtlModal } from './Atl';
 
 export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
   const t = ctx.byId.get(id);
   const msn = ctx.settings.msn;
   const [open, setOpen] = useState<Record<number, boolean>>({});
+  const [showAtl, setShowAtl] = useState(false);
 
   useEffect(() => {
     if (!t) return;
@@ -40,7 +42,7 @@ export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
         <code className="tid">TASK {t.id}</code>
         <div className="muted">
           {t.title} · page revision {fmtDate(t.rev)}
-          {Object.keys(t.effMap).length > 0 && <> · {Object.keys(t.effMap).length} effectivity variants{msn ? ` (filtered for MSN ${msn})` : ''}</>}
+          {Object.keys(t.effMap).length > 0 && <> · {Object.keys(t.effMap).length} effectivity variants{msn ? ` (filtered for A/C ${msn})` : ''}</>}
         </div>
       </div>
 
@@ -49,7 +51,9 @@ export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
           ▶ Start guided troubleshooting ({steps.length} steps)
         </button>
         <button onClick={() => ctx.openPdf(t.id)}>📄 Open original PDF</button>
+        <button className="atl-btn" onClick={() => setShowAtl(true)}>📝 ATL entry</button>
       </div>
+      {showAtl && <AtlModal ctx={ctx} taskId={t.id} session={null} onClose={() => setShowAtl(false)} />}
 
       {(t.faults?.length ?? 0) > 0 && (
         <details className="cds" open>

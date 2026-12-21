@@ -79,7 +79,16 @@ export type Step = {
   eff?: string;
 };
 
-export type LogEntry = { t: string; taskId: string; step: string; action: string };
+export type LogEntry = {
+  t: string;
+  taskId: string;
+  step: string;
+  action: string;
+  /** what kind of answer the engineer gave on this step */
+  kind?: 'done' | 'fixed' | 'na' | 'sub' | 'other';
+  text?: string;
+  refs?: Ref[];
+};
 
 export type Frame = { taskId: string; idx: number };
 
