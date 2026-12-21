@@ -71,9 +71,15 @@ export function lsSet(key: string, v: unknown) {
 export const DEFAULT_SETTINGS: Settings = { msn: '', engineer: '', reg: '', ammUrl: '', wmUrl: '', fimPdfUrl: '' };
 
 /* ------------------------------------------------------------------ data loading */
-export type Source = 'local' | 'server' | 'demo';
+export type Source = 'embedded' | 'local' | 'server' | 'demo';
 
 export async function loadData(): Promise<{ data: FimData; source: Source }> {
+  // Offline single-file build: the FIM data is embedded in the page itself.
+  const embedded = document.getElementById('fim-data');
+  if (embedded?.textContent && embedded.textContent.trim().startsWith('{')) {
+    const d = JSON.parse(embedded.textContent) as FimData;
+    if (d?.tasks?.length) return { data: d, source: 'embedded' };
+  }
   const cached = await kvGet<FimData>('fim');
   if (cached?.tasks?.length) return { data: cached, source: 'local' };
   try {
@@ -85,6 +91,7 @@ export async function loadData(): Promise<{ data: FimData; source: Source }> {
   } catch {
     /* no server copy */
   }
+  if (location.protocol === 'file:') throw new Error('This offline file has no FIM data inside. Build it with: npm run build:offline -- path/to/fim.json');
   const r = await fetch(`${import.meta.env.BASE_URL}demo.json`);
   return { data: (await r.json()) as FimData, source: 'demo' };
 }

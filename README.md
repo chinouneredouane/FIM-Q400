@@ -41,6 +41,18 @@ Then **Settings → Load fim.json…**. The data is stored in the browser (Index
 
 For a shared intranet copy: `npm run build`, copy `app/dist/` to your server, and put `fim.json` in `dist/data/fim.json` **on that private server only**. The app loads it automatically.
 
+## 2b. Offline single file (no internet, no install)
+
+```bat
+cd app
+npm install
+npm run build:offline -- "C:\path\to\fim.json"
+```
+
+This makes `app/offline/FIM-Q400-offline.html`: the whole app **with your FIM inside**. Double-click it on any PC, or copy it to a tablet or phone. It works with no internet and needs no "Load fim.json". The file contains FIM content, so keep it private. `.gitignore` already blocks it.
+
+The hosted site also works offline after the first visit (service worker plus data saved in the browser). On a phone you can use "Add to Home screen".
+
 ## 3. Settings
 
 | Setting | Purpose |

@@ -8,3 +8,8 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// Offline support for the hosted site: cache the app shell after the first visit.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !import.meta.env.DEV) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}))
+}

@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:offline": "node scripts/make-offline.mjs"
   },
   "dependencies": {
     "minisearch": "^7.2.0",
@@ -21,6 +22,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.98.0",
     "typescript": "~7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

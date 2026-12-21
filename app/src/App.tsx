@@ -406,7 +406,7 @@ function SettingsPage({
 
       <h2>FIM data</h2>
       <p>
-        Source: <b>{source === 'demo' ? 'Demo (invented examples)' : source === 'local' ? 'Your fim.json (stored in this browser)' : 'Server copy (data/fim.json)'}</b> ·{' '}
+        Source: <b>{source === 'embedded' ? 'Built into this offline file' : source === 'demo' ? 'Demo (invented examples)' : source === 'local' ? 'Your fim.json (stored in this browser)' : 'Server copy (data/fim.json)'}</b> ·{' '}
         {ctx.data.meta.taskCount} tasks · generated {fmtDate(ctx.data.meta.generated)}
       </p>
       <label className="file">
