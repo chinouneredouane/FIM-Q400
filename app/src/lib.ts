@@ -71,7 +71,7 @@ export function lsSet(key: string, v: unknown) {
 export const DEFAULT_SETTINGS: Settings = { msn: '', engineer: '', reg: '', ammUrl: '', wmUrl: '', fimPdfUrl: '' };
 
 /* ------------------------------------------------------------------ data loading */
-export type Source = 'embedded' | 'local' | 'server' | 'demo';
+export type Source = 'embedded' | 'local' | 'server' | 'demo' | 'locked';
 
 export async function loadData(): Promise<{ data: FimData; source: Source }> {
   // Offline single-file build: the FIM data is embedded in the page itself.
@@ -91,9 +91,45 @@ export async function loadData(): Promise<{ data: FimData; source: Source }> {
   } catch {
     /* no server copy */
   }
+  // Encrypted station copy published with the app: needs the access code once per device.
+  try {
+    const r = await fetch(`${import.meta.env.BASE_URL}fim.enc`, { cache: 'no-cache' });
+    if (r.ok) {
+      const buf = new Uint8Array(await r.arrayBuffer());
+      if (new TextDecoder().decode(buf.slice(0, 9)) === 'FIMQ400E1') {
+        lockedBlob = buf;
+        const demo = await fetch(`${import.meta.env.BASE_URL}demo.json`).then((x) => x.json());
+        return { data: demo as FimData, source: 'locked' };
+      }
+    }
+  } catch {
+    /* no encrypted copy */
+  }
   if (location.protocol === 'file:') throw new Error('This offline file has no FIM data inside. Build it with: npm run build:offline -- path/to/fim.json');
   const r = await fetch(`${import.meta.env.BASE_URL}demo.json`);
   return { data: (await r.json()) as FimData, source: 'demo' };
+}
+
+let lockedBlob: Uint8Array | null = null;
+
+/** Decrypts the station copy with the access code, saves it on this device, returns it. */
+export async function unlockData(code: string): Promise<FimData> {
+  if (!lockedBlob) throw new Error('No encrypted FIM on this site.');
+  const b = lockedBlob;
+  const salt = b.slice(9, 25), iv = b.slice(25, 37), ct = b.slice(37);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code.trim().toUpperCase()), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  let gz: ArrayBuffer;
+  try {
+    gz = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+  } catch {
+    throw new Error('Wrong access code.');
+  }
+  const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const d = JSON.parse(await new Response(stream).text()) as FimData;
+  await kvSet('fim', d);
+  try { await navigator.storage?.persist?.(); } catch { /* ignore */ }
+  return d;
 }
 
 export function validateData(d: unknown): d is FimData {

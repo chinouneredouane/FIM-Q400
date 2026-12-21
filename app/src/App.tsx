@@ -14,6 +14,7 @@ import {
   normAtaPrefix,
   normTaskId,
   parseMelCsv,
+  unlockData,
   validateData,
   type Doc,
   type Source,
@@ -102,6 +103,14 @@ export default function App() {
     }
   };
 
+  if (source === 'locked' && data) {
+    return (
+      <Unlock
+        onUnlock={(d) => { setData(d); setSource('local'); }}
+        onFile={loadFile}
+      />
+    );
+  }
   if (err) return <div className="page"><p className="err">Could not load data: {err}</p></div>;
   if (!data || !index) return <div className="page loading">Loading FIM…</div>;
 
@@ -148,6 +157,38 @@ export default function App() {
 
 /* ------------------------------------------------------------------ home / search */
 type Mode = 'text' | 'task' | 'mel';
+
+function Unlock({ onUnlock, onFile }: { onUnlock: (d: FimData) => void; onFile: (f: File) => void }) {
+  const [code, setCode] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setMsg('Unlocking the FIM…');
+    try {
+      onUnlock(await unlockData(code));
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="unlock">
+      <div className="brand big"><span className="logo">✈</span> FIM Q400</div>
+      <p>Dash 8-400 Fault Isolation Manual — guided troubleshooting</p>
+      <form onSubmit={(e) => { e.preventDefault(); go(); }}>
+        <input autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="Station access code" autoComplete="off" spellCheck={false} />
+        <button className="primary big" disabled={busy || code.trim().length < 6}>Unlock</button>
+      </form>
+      {msg && <p className={msg.startsWith('Wrong') ? 'err' : 'muted'}>{msg}</p>}
+      <p className="muted">Enter the code once on this device. The FIM is then saved here and works offline.</p>
+      <details className="muted">
+        <summary>Have a fim.json file instead?</summary>
+        <LoadBox onFile={onFile} />
+      </details>
+    </div>
+  );
+}
 
 function LoadBox({ onFile }: { onFile: (f: File) => void }) {
   const [over, setOver] = useState(false);

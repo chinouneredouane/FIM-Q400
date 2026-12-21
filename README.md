@@ -53,6 +53,20 @@ This makes `app/offline/FIM-Q400-offline.html`: the whole app **with your FIM in
 
 The hosted site also works offline after the first visit (service worker plus data saved in the browser). On a phone you can use "Add to Home screen".
 
+## 2c. Station copy on the website (encrypted)
+
+The hosted app includes `app/public/fim.enc`: the full FIM, **encrypted** (gzip + AES-256-GCM, key from PBKDF2-SHA256, 600,000 iterations). Without the station access code the file can't be read. Station users open the site, enter the code **once per device**, and the FIM is saved in the browser and works offline.
+
+To update after a new FIM revision, or to change the code:
+
+```bat
+cd app
+node scripts/encrypt-fim.mjs "C:\path\to\fim.json" "NEW-ACCESS-CODE"
+git add public/fim.enc && git commit -m "FIM update" && git push
+```
+
+Share the code only with station staff. **Never** commit the code, `fim.json` or the PDFs.
+
 ## 3. Settings
 
 | Setting | Purpose |

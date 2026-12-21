@@ -149,3 +149,9 @@ label.file input { display: none; }
 .loadbox.over { background: #2c3a12; }
 .loadbox input { display: none; }
 .loadbox .big { font-size: 1.35rem; font-weight: 800; color: var(--accent); margin-bottom: 6px; }
+
+.unlock { max-width: 460px; margin: 12vh auto; padding: 24px; text-align: center; }
+.unlock .brand.big { font-size: 2rem; display: block; margin-bottom: 6px; }
+.unlock form { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 8px; }
+.unlock input { text-align: center; font-size: 1.2rem; letter-spacing: 2px; text-transform: uppercase; }
+.unlock details { margin-top: 24px; text-align: left; }
