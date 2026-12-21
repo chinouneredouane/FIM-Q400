@@ -112,7 +112,7 @@ export default function App() {
   else if (route === 'ata') body = <AtaBrowser ctx={ctx} prefix={a1 ? decodeURIComponent(a1) : ''} mel={mel} />;
   else if (route === 'settings')
     body = <SettingsPage ctx={ctx} source={source} onFile={loadFile} mel={mel} setMel={async (m) => { setMel(m); await kvSet('mel', m); }} onClear={async () => { await kvSet('fim', null); location.reload(); }} />;
-  else body = <Home ctx={ctx} index={index} mel={mel} />;
+  else body = <Home ctx={ctx} index={index} mel={mel} demo={source === 'demo'} onFile={loadFile} />;
 
   return (
     <>
@@ -147,7 +147,30 @@ export default function App() {
 /* ------------------------------------------------------------------ home / search */
 type Mode = 'text' | 'task' | 'mel';
 
-function Home({ ctx, index, mel }: { ctx: Ctx; index: MiniSearch<Doc>; mel: MelItem[] }) {
+function LoadBox({ onFile }: { onFile: (f: File) => void }) {
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const take = (f?: File) => {
+    if (!f) return;
+    setBusy(true);
+    onFile(f);
+  };
+  return (
+    <label
+      className={`loadbox ${over ? 'over' : ''}`}
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}
+    >
+      <input type="file" accept=".json,application/json" onChange={(e) => take(e.target.files?.[0])} />
+      <div className="big">{busy ? 'Loading your FIM…' : '📂 Load your FIM (fim.json)'}</div>
+      <div>Drag the <b>fim.json</b> file here or click to choose it. One time per device: it stays saved in this browser and works offline.</div>
+      <div className="muted">The file is read in your browser only. Nothing is uploaded.</div>
+    </label>
+  );
+}
+
+function Home({ ctx, index, mel, demo, onFile }: { ctx: Ctx; index: MiniSearch<Doc>; mel: MelItem[]; demo: boolean; onFile: (f: File) => void }) {
   const [mode, setMode] = useState<Mode>(() => lsGet<Mode>('mode', 'text'));
   const [q, setQ] = useState(() => sessionStorage.getItem('q_' + mode) || '');
   const [typeF, setTypeF] = useState('');
@@ -198,6 +221,7 @@ function Home({ ctx, index, mel }: { ctx: Ctx; index: MiniSearch<Doc>; mel: MelI
 
   return (
     <div>
+      {demo && <LoadBox onFile={onFile} />}
       <div className="tabs">
         <button className={mode === 'text' ? 'on' : ''} onClick={() => switchMode('text')}>🔎 Fault / message</button>
         <button className={mode === 'mel' ? 'on' : ''} onClick={() => switchMode('mel')}>📘 MEL / ATA</button>

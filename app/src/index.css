@@ -144,3 +144,8 @@ label.file input { display: none; }
   :root { background: #fff; color: #000; }
   pre.table { background: #fff; color: #000; border-color: #999; }
 }
+
+.loadbox { display: block; cursor: pointer; text-align: center; padding: 26px 18px; margin-bottom: 18px; border: 2px dashed var(--accent); border-radius: 14px; background: #1b2410; }
+.loadbox.over { background: #2c3a12; }
+.loadbox input { display: none; }
+.loadbox .big { font-size: 1.35rem; font-weight: 800; color: var(--accent); margin-bottom: 6px; }
