@@ -169,3 +169,49 @@ textarea.atl-code { outline: 1px dashed #5a4d00; }
 .atl-actions button:hover { border-color: #ffd400; }
 .atl-note { padding: 0 14px 12px; color: #8a7a00; font-size: .78rem; font-family: ui-monospace, Consolas, monospace; }
 @media print { .atl-backdrop { position: static; background: none; } .atl-modal { border-color: #000; } .atl-code { color: #000; background: #fff; } .atl-actions, .atl-bar .atl-x { display: none; } }
+
+/* ---------- MEL ---------- */
+.top nav a.on { color: var(--accent); font-weight: 700; }
+.mel-kicker { color: var(--accent); font-size: .78rem; letter-spacing: 1.5px; text-transform: uppercase; margin-top: 6px; }
+.nogo { margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: #3a1d22; border-left: 4px solid var(--bad); }
+.melno { color: var(--accent); font-weight: 700; min-width: 64px; }
+.mel-badges { display: inline-flex; gap: 4px; margin-left: auto; }
+.cat { display: inline-block; min-width: 22px; text-align: center; font-weight: 800; font-size: .78rem; padding: 1px 6px; border-radius: 4px; color: #fff; }
+.cat.cA { background: #b03a8a; } .cat.cB { background: var(--bad); } .cat.cC { background: var(--warn); color: #2a1a00; } .cat.cD { background: #2f7de1; }
+.flag { font-size: .74rem; font-weight: 800; padding: 1px 5px; border-radius: 4px; border: 1px solid; margin-left: 2px; }
+.flag.fm { color: #ffb86b; border-color: #ffb86b; } .flag.fo { color: #7fd1ff; border-color: #7fd1ff; }
+.vd { font-size: .74rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; }
+.vd.go { background: #12351f; color: #6ee7a0; } .vd.cond { background: #3a2d14; color: #ffd27a; }
+table.qt { width: 100%; border-collapse: collapse; font-size: .84rem; margin-top: 8px; }
+table.qt th, table.qt td { border-bottom: 1px solid var(--line); padding: 6px; text-align: left; vertical-align: top; }
+table.qt tr { cursor: pointer; } table.qt tbody tr:hover { background: var(--panel2); }
+.cat-legend { margin: 18px 0 6px; font-size: .84rem; color: var(--muted); display: grid; gap: 4px; }
+.src { color: var(--muted); font-size: .78rem; margin-top: 14px; }
+.pager { display: flex; justify-content: space-between; gap: 10px; margin: 18px 0; }
+a.btn { display: inline-block; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); text-decoration: none; }
+a.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+a.btn.ghost { background: transparent; }
+.melitem h1 { margin: 4px 0 12px; }
+.melrow { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
+.melcase { color: #c9a2ff; font-size: .85rem; margin-bottom: 8px; }
+.melgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 8px; }
+.melgrid > div { background: #0b1524; border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; gap: 3px; }
+.melgrid small { color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: 1px; }
+.meltext { font-size: 1.05rem; margin: 10px 0 4px; }
+.small { font-size: .8rem; }
+.conds h3 { font-size: .95rem; margin: 10px 0 4px; color: var(--ok); }
+.allok { margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #12351f; color: #6ee7a0; font-weight: 700; }
+.mel-fim { margin: 16px 0; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--blue); background: #12233b; }
+.mel-fim h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.mel-fim-row { display: flex; gap: 8px; align-items: stretch; margin-bottom: 6px; }
+.mel-fim-row .mel-fim-link { flex: 1; display: block; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--text); text-decoration: none; }
+.mel-fim-row .btn.primary { display: flex; align-items: center; white-space: nowrap; }
+.melsec { margin: 12px 0; padding: 12px 16px; border-radius: 10px; background: var(--panel); border-left: 4px solid var(--line); }
+.melsec.m { border-color: #ffb86b; } .melsec.o { border-color: #7fd1ff; }
+.melsec h3 { margin: 0 0 6px; font-size: 1rem; }
+pre.proc { white-space: pre-wrap; font-size: .88rem; margin: 0; }
+.mel-back { border-color: var(--accent); }
+.melchip { color: var(--accent); text-decoration: none; }
+
+a.mel-hit { display: block; color: var(--text); text-decoration: none; }
+a.mel-hit:hover { background: #24351f; }

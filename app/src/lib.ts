@@ -1,5 +1,5 @@
 import MiniSearch from 'minisearch';
-import type { Block, FimData, MelItem, Settings, Step, Task } from './types';
+import type { Block, FimData, MelMapItem, Settings, Step, Task } from './types';
 
 /* ------------------------------------------------------------------ ids */
 export const ID_FULL = /(\d\d)[\s\-\u2212\u2013]?(\d\d)[\s\-\u2212\u2013]?(\d\d)[\s\-\u2212\u2013]?(\d{3})[\s\-\u2212\u2013]?(\d{3})/;
@@ -138,7 +138,7 @@ export function validateData(d: unknown): d is FimData {
 }
 
 /* ------------------------------------------------------------------ MEL map (CSV) */
-export function parseMelCsv(text: string): MelItem[] {
+export function parseMelCsv(text: string): MelMapItem[] {
   const rows = text.split(/\r?\n/).filter((l) => l.trim());
   if (!rows.length) return [];
   const split = (l: string) => {

@@ -81,6 +81,19 @@ export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
         </details>
       )}
 
+      {(t.mel?.length ?? 0) > 0 && (
+        <div className="linkbox mel-back">
+          <b>🛠 Related MEL items:</b>{' '}
+          {t.mel!.map((m) => {
+            const it = ctx.data.mel?.items.find((x) => x.id === m);
+            return (
+              <a key={m} className="chip melchip" href={`#/mel/item/${m}`} title={it?.n}>
+                MEL {m}{it ? ` · ${it.n.slice(0, 40)}` : ''}
+              </a>
+            );
+          })}
+        </div>
+      )}
       {(t.links.length > 0 || t.linkedFrom.length > 0) && (
         <div className="linkbox">
           {t.links.length > 0 && (

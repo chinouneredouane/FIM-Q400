@@ -47,6 +47,32 @@ export type Task = {
   file: string;
   /** entries from the FIM fault lists (99-01-02..05): [kind, message, level, description, fault code] */
   faults?: [string, string, string | null, string, string][];
+  /** MEL items linked to this task */
+  mel?: string[];
+};
+
+export type MelRow = {
+  /** repair category A/B/C/D */ c: string;
+  /** number installed */ i: string;
+  /** number required for dispatch */ q: string;
+  /** (M) / (O) flags */ f: string[];
+  /** remarks / exceptions */ t: string;
+  /** "provided" conditions */ p: string[];
+  /** variant / case (mod status, aircraft config) */ v: string;
+};
+
+export type MelItem = {
+  id: string;
+  a: string;
+  s: string;
+  n: string;
+  rows: MelRow[];
+  pl?: string;
+  op?: string[];
+  mp?: string[];
+  no?: string[];
+  pg?: string;
+  fim: string[];
 };
 
 export type FimData = {
@@ -59,9 +85,10 @@ export type FimData = {
     demo?: boolean;
   };
   tasks: Task[];
+  mel?: { ata: Record<string, string>; items: MelItem[] };
 };
 
-export type MelItem = { item: string; title: string; ata: string; tasks: string[] };
+export type MelMapItem = { item: string; title: string; ata: string; tasks: string[] };
 
 export type Step = {
   key: string;

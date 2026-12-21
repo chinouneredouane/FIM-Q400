@@ -19,8 +19,9 @@ import {
   type Doc,
   type Source,
 } from './lib';
-import type { FimData, MelItem, Settings, Task } from './types';
+import type { FimData, MelMapItem, Settings, Task } from './types';
 import { TaskView } from './TaskView';
+import { MelHome, MelItemView } from './MelView';
 import { Guide } from './Guide';
 import { openFimPdf, pickPdfFolder, pdfFolderName } from './pdfFolder';
 
@@ -53,7 +54,7 @@ export default function App() {
   const [source, setSource] = useState<Source>('demo');
   const [err, setErr] = useState('');
   const [settings, setSettingsState] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...lsGet('settings', {}) }));
-  const [mel, setMel] = useState<MelItem[]>([]);
+  const [mel, setMel] = useState<MelMapItem[]>([]);
   const hash = useHash();
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export default function App() {
         setSource(source);
       })
       .catch((e) => setErr(String(e)));
-    kvGet<MelItem[]>('mel').then((m) => m && setMel(m));
+    kvGet<MelMapItem[]>('mel').then((m) => m && setMel(m));
   }, []);
 
   const setSettings = (s: Settings) => {
@@ -120,6 +121,9 @@ export default function App() {
   let body;
   if (route === 'task' && a1) body = <TaskView ctx={ctx} id={decodeURIComponent(a1)} />;
   else if (route === 'guide' && a1) body = <Guide ctx={ctx} id={decodeURIComponent(a1)} />;
+  else if (route === 'mel' && a1 === 'item' && hash.split('/')[3]) body = <MelItemView ctx={ctx} id={decodeURIComponent(hash.split('/')[3])} />;
+  else if (route === 'mel' && a1 === 'ata' && hash.split('/')[3]) body = <MelHome ctx={ctx} ata={decodeURIComponent(hash.split('/')[3])} />;
+  else if (route === 'mel') body = <MelHome ctx={ctx} />;
   else if (route === 'ata') body = <AtaBrowser ctx={ctx} prefix={a1 ? decodeURIComponent(a1) : ''} mel={mel} />;
   else if (route === 'settings')
     body = <SettingsPage ctx={ctx} source={source} onFile={loadFile} mel={mel} setMel={async (m) => { setMel(m); await kvSet('mel', m); }} onClear={async () => { await kvSet('fim', null); location.reload(); }} />;
@@ -132,9 +136,10 @@ export default function App() {
           <span className="logo">✈</span> FIM Q400
         </a>
         <nav>
-          <a href="#/">Search</a>
-          <a href="#/ata">ATA / MEL</a>
-          <a href="#/settings">Settings</a>
+          <a href="#/" className={route === '' || route === undefined || route === 'task' || route === 'guide' ? 'on' : ''}>🔧 FIM</a>
+          <a href="#/ata" className={route === 'ata' ? 'on' : ''}>ATA</a>
+          <a href="#/mel" className={route === 'mel' ? 'on' : ''}>🛠 MEL</a>
+          <a href="#/settings" className={route === 'settings' ? 'on' : ''}>⚙</a>
         </nav>
         <div className="acft" title="Aircraft used for effectivity filtering">
           {settings.msn || settings.reg ? <>{settings.reg || 'A/C'}{settings.msn && ` · EFF ${settings.msn}`}</> : <a href="#/settings" className="warn-link">Set aircraft</a>}
@@ -213,7 +218,7 @@ function LoadBox({ onFile }: { onFile: (f: File) => void }) {
   );
 }
 
-function Home({ ctx, index, mel, demo, onFile }: { ctx: Ctx; index: MiniSearch<Doc>; mel: MelItem[]; demo: boolean; onFile: (f: File) => void }) {
+function Home({ ctx, index, mel, demo, onFile }: { ctx: Ctx; index: MiniSearch<Doc>; mel: MelMapItem[]; demo: boolean; onFile: (f: File) => void }) {
   const [mode, setMode] = useState<Mode>(() => lsGet<Mode>('mode', 'text'));
   const [q, setQ] = useState(() => sessionStorage.getItem('q_' + mode) || '');
   const [typeF, setTypeF] = useState('');
@@ -237,7 +242,11 @@ function Home({ ctx, index, mel, demo, onFile }: { ctx: Ctx; index: MiniSearch<D
     if (mode === 'mel') {
       const p = normAtaPrefix(s);
       const items = mel.filter((m) => m.item.startsWith(p) || m.title.toLowerCase().includes(s.toLowerCase()));
-      const explicit = new Set(items.flatMap((m) => m.tasks));
+      const builtIn = (ctx.data.mel?.items || []).filter((it) =>
+        p && /^[\d\s-]+$/.test(s) ? it.s.startsWith(p.replace(/-0(\d)/g, '-$1')) : it.n.toLowerCase().includes(s.toLowerCase()),
+      );
+      const explicit = new Set([...items.flatMap((m) => m.tasks), ...builtIn.flatMap((it) => it.fim)]);
+      if (builtIn.length && !items.length) return ctx.data.tasks.filter((t) => explicit.has(t.id)).slice(0, 300);
       const prefixes = items.length ? items.map((m) => m.ata.slice(0, 5)) : p ? [p.slice(0, 5)] : [];
       return ctx.data.tasks.filter((t) => explicit.has(t.id) || prefixes.some((x) => x && t.id.startsWith(x))).slice(0, 300);
     }
@@ -280,11 +289,27 @@ function Home({ ctx, index, mel, demo, onFile }: { ctx: Ctx; index: MiniSearch<D
           if (e.key === 'Enter' && results.length === 1) go(`/task/${results[0].id}`);
         }}
       />
-      {mode === 'mel' && !mel.length && (
+      {mode === 'mel' && !mel.length && !ctx.data.mel && (
         <p className="hint">
-          No MEL table loaded: MEL items are matched to FIM tasks by ATA chapter-section (21-51-01 → all 21-51 tasks). Load your MEL map in{' '}
+          No MEL loaded: MEL items are matched to FIM tasks by ATA chapter-section (21-51-01 → all 21-51 tasks). Unlock the station copy or load a MEL map in{' '}
           <a href="#/settings">Settings</a> for exact item → task links.
         </p>
+      )}
+      {mode === 'mel' && q.trim() && ctx.data.mel && (
+        <div className="mel-hits">
+          {ctx.data.mel.items
+            .filter((it) => {
+              const p = normAtaPrefix(q);
+              const ql = q.trim().toLowerCase();
+              return (p && /^[\d\s-]+$/.test(q.trim()) ? it.s.startsWith(p.replace(/-0(\d)/g, '-$1')) : it.n.toLowerCase().includes(ql));
+            })
+            .slice(0, 12)
+            .map((it) => (
+              <a key={it.id} className="mel-hit" href={`#/mel/item/${it.id}`}>
+                <b>MEL {it.s}</b> {it.n} {it.fim.length > 0 && <span className="muted">· {it.fim.length} FIM task(s)</span>}
+              </a>
+            ))}
+        </div>
       )}
       {melHits.length > 0 && (
         <div className="mel-hits">
@@ -380,7 +405,7 @@ function Recent({ ctx }: { ctx: Ctx }) {
 }
 
 /* ------------------------------------------------------------------ ATA browser */
-function AtaBrowser({ ctx, prefix, mel }: { ctx: Ctx; prefix: string; mel: MelItem[] }) {
+function AtaBrowser({ ctx, prefix, mel }: { ctx: Ctx; prefix: string; mel: MelMapItem[] }) {
   const tasks = ctx.data.tasks;
   if (!prefix) {
     const ch = new Map<string, number>();
@@ -451,8 +476,8 @@ function SettingsPage({
   ctx: Ctx;
   source: Source;
   onFile: (f: File) => void;
-  mel: MelItem[];
-  setMel: (m: MelItem[]) => void;
+  mel: MelMapItem[];
+  setMel: (m: MelMapItem[]) => void;
   onClear: () => void;
 }) {
   const s = ctx.settings;
