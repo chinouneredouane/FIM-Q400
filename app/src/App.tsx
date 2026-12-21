@@ -191,7 +191,7 @@ function Home({ ctx, index, mel }: { ctx: Ctx; index: MiniSearch<Doc>; mel: MelI
   const melHits = mode === 'mel' && q.trim() ? mel.filter((m) => m.item.startsWith(normAtaPrefix(q)) || m.title.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 20) : [];
 
   const placeholder = {
-    text: 'Type the fault or message, e.g. "CABIN PACK HOT", "antiskid", "7109", "pitot heat"',
+    text: 'Type the fault, message or fault code, e.g. "CABIN PACK HOT", "antiskid", "7109", "22101441"',
     task: 'Type a task number, e.g. TASK 79−30−00−810−806 or 21-60',
     mel: 'Type an MEL item / ATA, e.g. 21-51-01 or 32',
   }[mode];
@@ -266,6 +266,7 @@ function TaskList({ tasks, ctx }: { tasks: Task[]; ctx: Ctx }) {
               <div className="row2">
                 <code>TASK {t.id}</code>
                 <span className="muted">ATA {t.chapter} {ATA[t.chapter] || ''}</span>
+                {(t.faults?.length ?? 0) > 0 && <span className="muted">· fault code {t.faults!.slice(0, 2).map((f) => f[4]).join(', ')}{t.faults!.length > 2 ? '…' : ''}</span>}
                 {t.cds.length > 0 && <span className="muted">· CDS {t.cds.slice(0, 3).map((c) => c[0]).join(', ')}{t.cds.length > 3 ? '…' : ''}</span>}
               </div>
             </a>
@@ -292,6 +293,14 @@ function Recent({ ctx }: { ctx: Ctx }) {
           <TaskList tasks={recent} ctx={ctx} />
         </>
       )}
+      <h3>Browse by message type</h3>
+      <div className="chips">
+        {Object.entries(
+          ctx.data.tasks.reduce<Record<string, number>>((a, t) => ((a[t.type || 'Other'] = (a[t.type || 'Other'] || 0) + 1), a), {}),
+        ).map(([k, n]) => (
+          <span key={k} className="chip">{k}: {n}</span>
+        ))}
+      </div>
       <h3>How to use</h3>
       <ol className="howto">
         <li>Set the aircraft <b>MSN</b> in Settings so only effective steps are shown.</li>

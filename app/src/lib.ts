@@ -144,7 +144,7 @@ export function effApplies(task: Task, eff: string | undefined, msn: string): bo
 }
 
 /* ------------------------------------------------------------------ search */
-export type Doc = { id: string; title: string; message: string; type: string; cds: string; general: string; body: string };
+export type Doc = { id: string; title: string; message: string; type: string; cds: string; faults: string; general: string; body: string };
 
 function blockText(b: Block): string {
   return [b.text, b.table || '', ...(b.notes || []).map((n) => n.text), ...(b.children || []).map(blockText)].join(' ');
@@ -152,10 +152,10 @@ function blockText(b: Block): string {
 
 export function buildIndex(tasks: Task[]) {
   const ms = new MiniSearch<Doc>({
-    fields: ['id', 'title', 'message', 'type', 'cds', 'general', 'body'],
+    fields: ['id', 'title', 'message', 'type', 'cds', 'faults', 'general', 'body'],
     storeFields: ['id'],
     searchOptions: {
-      boost: { message: 5, title: 3, cds: 4, id: 3, general: 1.2, body: 0.4 },
+      boost: { message: 5, title: 3, cds: 4, faults: 3, id: 3, general: 1.2, body: 0.4 },
       prefix: true,
       fuzzy: 0.15,
       combineWith: 'AND',
@@ -172,6 +172,7 @@ export function buildIndex(tasks: Task[]) {
         message: t.message,
         type: t.type || '',
         cds: t.cds.map(([c, n]) => `${c} ${n}`).join(' '),
+        faults: (t.faults || []).map((f) => f.join(' ')).join(' '),
         general: general.join(' '),
         body: body.join(' '),
       };
@@ -184,9 +185,10 @@ export function buildIndex(tasks: Task[]) {
 export function flattenSteps(task: Task, msn: string): Step[] {
   const steps: Step[] = [];
   const order: Record<string, number> = { confirm: 1, isolate: 2, closeout: 3 };
-  const secs = task.sections.filter((s) => order[s.role]);
-  for (const s of secs) {
+  for (const s of task.sections) {
     for (const st of s.subtasks) {
+      const role = st.role || s.role;
+      if (!order[role]) continue;
       if (!effApplies(task, st.eff, msn)) continue;
       const walk = (b: Block, ctx: string[], path: string) => {
         if (!effApplies(task, b.eff, msn)) return;
@@ -202,7 +204,7 @@ export function flattenSteps(task: Task, msn: string): Step[] {
       const mk = (b: Block, ctx: string[], label: string): Step => ({
         key: `${task.id}|${s.num}|${st.id}|${label}|${steps.length}`,
         taskId: task.id,
-        role: s.role,
+        role,
         section: `${s.num}. ${s.name}`,
         subtaskId: st.id,
         label,

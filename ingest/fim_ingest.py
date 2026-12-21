@@ -47,7 +47,7 @@ KNOWN_TYPES = {"Status", "Caution", "Warning", "Advisory", "Observed", "Maintena
 
 def section_role(name: str) -> str:
     n = name.lower().replace("-", " ")
-    if n.startswith("general") or "possible cause" in n or "supporting data" in n:
+    if n.strip() == "general" or "possible cause" in n or "supporting data" in n:
         return "info"
     if n.startswith("job set"):
         return "setup"
@@ -273,7 +273,7 @@ def parse_task_text(raw: str, filename: str = "") -> dict:
             continue
 
         sm = SECTION_RE.match(line)
-        if sm and task_id and len(sm.group(2)) < 40:
+        if sm and task_id and len(sm.group(2)) < 70:
             in_title = False
             new_section(sm.group(1), sm.group(2))
             continue
@@ -379,6 +379,10 @@ def parse_task_text(raw: str, filename: str = "") -> dict:
                     ind = min((len(r) - len(r.lstrip()) for r in rows if r.strip()), default=0)
                     p["text"] = "\n".join(r[ind:] for r in rows)
             item = {"id": st["id"], "blocks": blocks}
+            role = section_role(s["name"])
+            if role == "setup" and st["id"] and not st["id"].split("-")[3].startswith("9") and blocks:
+                role = "isolate"  # isolation subtask printed without its own section heading
+            item["role"] = role
             if merged:
                 item["pre"] = merged
             if st["eff"]:
@@ -423,6 +427,54 @@ def parse_task_text(raw: str, filename: str = "") -> dict:
     }
 
 
+# --------------------------------------------------------------------------- fault lists (FIM 99-01-xx)
+FL_ROW = re.compile(r"^(.*?\S)\s{2,}([0-9A-Z]{8})\s+(\d\d-\d\d-\d\d-\d{3}-\d{3})\s*$")
+FL_SKIP = re.compile(r"FAULT ISOLATION MANUAL|DESCRIPTION\s+FAULT|CODE\s+\(REFSPL\)|EFFECTIVITY|Fault List:|^\s*\*\*ON A/C|^\s*(?:[A-Z][a-z]{2} )?\d\d/\d{4}\s*$")
+FL_KIND = {"02": "Alert message", "03": "Status message", "04": "Observed fault", "05": "Cabin fault"}
+
+
+def parse_fault_list(raw: str, kind: str):
+    rows, cur, desc_col = [], None, None
+    for line in normalise(raw).replace("\f", "\n").split("\n"):
+        if not line.strip() or FL_SKIP.search(line):
+            continue
+        m = FL_ROW.match(line)
+        if m:
+            prefix = m.group(1)
+            parts = re.split(r"\s{2,}", prefix.strip())
+            if len(parts) >= 2:
+                msg, desc = parts[0], " ".join(parts[1:])
+                desc_col = prefix.find(parts[1])
+            else:
+                msg, desc, desc_col = "", parts[0], None
+            cur = {"kind": kind, "msg": [msg] if msg else [], "desc": [desc], "code": m.group(2), "task": m.group(3)}
+            rows.append(cur)
+        elif cur is not None:
+            if desc_col and len(line) > desc_col:
+                left, right = line[:desc_col].strip(), line[desc_col:].strip()
+            elif desc_col:
+                left, right = line.strip(), ""
+            else:
+                left, right = "", line.strip()
+            if left:
+                cur["msg"].append(left)
+            if right:
+                cur["desc"].append(right)
+    out = []
+    for r in rows:
+        msg = " ".join(r["msg"]).strip()
+        lvl = re.search(r"\(([A-Z ]+)\)\s*$", msg)
+        out.append({
+            "kind": r["kind"],
+            "msg": re.sub(r"\s*\([A-Z ]+\)\s*$", "", msg) if lvl else msg,
+            "level": lvl.group(1).title() if lvl else None,
+            "desc": " ".join(r["desc"]).strip(),
+            "code": r["code"],
+            "task": r["task"],
+        })
+    return out
+
+
 # --------------------------------------------------------------------------- driver
 def _work(args):
     path, engine = args
@@ -432,7 +484,7 @@ def _work(args):
         problems = []
         if not t["id"]:
             problems.append("no TASK id")
-        roles = [s["role"] for s in t["sections"]]
+        roles = [s["role"] for s in t["sections"]] + [st.get("role") for s in t["sections"] for st in s["subtasks"]]
         if "isolate" not in roles and "confirm" not in roles:
             problems.append("no Fault Confirmation / Fault Isolation section")
         if "closeout" not in roles:
@@ -457,12 +509,11 @@ def main(argv=None):
     if engine == "auto":
         engine = "pdftotext" if shutil.which("pdftotext") else "pdfplumber"
 
-    files = sorted(
-        os.path.join(root, f)
-        for root, _, fs in os.walk(a.folder)
-        for f in fs
-        if f.lower().endswith(".pdf") and re.match(r"FIM\d\d-", f, re.I)
+    all_pdfs = sorted(
+        os.path.join(root, f) for root, _, fs in os.walk(a.folder) for f in fs if f.lower().endswith(".pdf")
     )
+    fault_lists = [f for f in all_pdfs if re.match(r"FIM99-01-0[2-5]", os.path.basename(f), re.I)]
+    files = [f for f in all_pdfs if re.match(r"FIM\d\d-\d\d-\d\d-\d{3}-\d{3}\.pdf$", os.path.basename(f), re.I)]
     if a.limit:
         files = files[: a.limit]
     if not files:
@@ -493,6 +544,15 @@ def main(argv=None):
         for l in t["links"]:
             if l in by_id:
                 by_id[l]["linkedFrom"].append(t["id"])
+
+    alerts = []
+    for f in fault_lists:
+        kind = FL_KIND.get(re.match(r"FIM99-01-(\d\d)", os.path.basename(f)).group(1), "Fault list")
+        alerts += parse_fault_list(extract_text(f, engine), kind)
+    for t in tasks:
+        t["faults"] = [[x["kind"], x["msg"], x["level"], x["desc"], x["code"]] for x in alerts if x["task"] == t["id"]]
+    print(f"Fault-list entries (alert/status/observed/cabin): {len(alerts)}, "
+          f"{sum(1 for x in alerts if x['task'] not in ids)} point to tasks not in the folder")
 
     revs = sorted({t["rev"] for t in tasks if t["rev"]})
     data = {

@@ -19,6 +19,7 @@ export type Subtask = {
   pre?: Note[];
   eff?: string;
   refs?: Ref[];
+  role?: SectionRole;
 };
 
 export type SectionRole = 'info' | 'setup' | 'confirm' | 'isolate' | 'closeout';
@@ -44,6 +45,8 @@ export type Task = {
   effMap: Record<string, [number, number][]>;
   sections: Section[];
   file: string;
+  /** entries from the FIM fault lists (99-01-02..05): [kind, message, level, description, fault code] */
+  faults?: [string, string, string | null, string, string][];
 };
 
 export type FimData = {

@@ -51,6 +51,23 @@ export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
         <button onClick={() => ctx.openPdf(t.id)}>📄 Open original PDF</button>
       </div>
 
+      {(t.faults?.length ?? 0) > 0 && (
+        <details className="cds" open>
+          <summary>FIM fault list entries ({t.faults!.length})</summary>
+          <table className="log">
+            <tbody>
+              {t.faults!.map((f, i) => (
+                <tr key={i}>
+                  <td>{f[0]}</td>
+                  <td><b>{f[1] || '-'}</b>{f[2] && <> ({f[2]})</>}</td>
+                  <td>{f[3]}</td>
+                  <td><code>{f[4]}</code></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
       {t.cds.length > 0 && (
         <details className="cds" open={t.cds.length <= 8}>
           <summary>Related CDS fault codes ({t.cds.length})</summary>
@@ -78,10 +95,11 @@ export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
           </h2>
           {isOpen(s.num, s.role) &&
             s.subtasks.map((st, i) => {
+              const moved = st.role && st.role !== s.role;
               const ok = effApplies(t, st.eff, msn);
               return (
                 <div key={i} className={`subtask ${ok ? '' : 'not-eff'}`}>
-                  {st.id && <div className="st-id">Subtask {st.id}{st.eff && <span className="eff"> · ON A/C {st.eff}</span>}</div>}
+                  {st.id && <div className="st-id">Subtask {st.id}{st.eff && <span className="eff"> · ON A/C {st.eff}</span>}{moved && <span className="eff"> · used as fault isolation in guided mode</span>}</div>}
                   <Notes notes={st.pre} ctx={ctx} />
                   {st.blocks.map((b, j) => <BlockView key={j} b={b} ctx={ctx} task={t} msn={msn} />)}
                 </div>
