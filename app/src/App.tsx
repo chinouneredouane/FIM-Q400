@@ -92,6 +92,8 @@ export default function App() {
       const d = JSON.parse(await f.text());
       if (!validateData(d)) throw new Error('This is not a fim.json made by fim_ingest.py');
       await kvSet('fim', d);
+      // ask the browser to keep the FIM permanently (not cleared when disk space is low)
+      try { await navigator.storage?.persist?.(); } catch { /* ignore */ }
       setData(d);
       setSource('local');
       go('/');
