@@ -1,6 +1,7 @@
 // FIM Q400 service worker: keeps the app usable with no network.
 // Network first (so updates arrive), cache as fallback.
-const CACHE = 'fim-q400-v5';
+const CACHE = 'fim-q400-v6';
+const KEEP = ['fim-q400-schem'];
 const SHELL = ['./', './index.html', './demo.json', './favicon.svg', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -21,7 +22,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== CACHE && !KEEP.includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
 });

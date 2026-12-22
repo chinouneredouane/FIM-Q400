@@ -3,6 +3,7 @@ import type { Ctx } from './App';
 import { TypeBadge } from './App';
 import { normAtaPrefix } from './lib';
 import type { MelItem, MelRow } from './types';
+import { FigureChips, useFiguresForMel } from './SchemView';
 
 /** Standard MMEL repair-interval categories (check your approved MEL preamble). */
 const CAT: Record<string, string> = {
@@ -179,6 +180,7 @@ export function MelItemView({ ctx, id }: { ctx: Ctx; id: string }) {
   const items = melItems(ctx);
   const it = items.find((x) => x.id === id);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const figs = useFiguresForMel(it?.id);
   if (!it) return <p className="err">MEL item {id} not found.</p>;
   const same = items.filter((x) => x.a === it.a).sort((x, y) => sortKey(x.s).localeCompare(sortKey(y.s)));
   const k = same.findIndex((x) => x.id === it.id);
@@ -250,6 +252,7 @@ export function MelItemView({ ctx, id }: { ctx: Ctx; id: string }) {
         <a className="btn ghost" href={`#/ata/${fimSection.length === 4 ? fimSection.slice(0, 2) : it.a}`}>All FIM tasks of ATA {it.a} →</a>
       </section>
 
+      <FigureChips figs={figs} />
       {it.pl && (
         <section className="melsec">
           <h3>🏷 Placard</h3>

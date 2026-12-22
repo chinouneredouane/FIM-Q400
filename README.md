@@ -78,6 +78,28 @@ Share the code only with station staff. **Never** commit the code, `fim.json` or
 4. **Apply** updates the device. Search, MEL links, guided mode and ATL use the new version straight away. Every update can be **undone** from the history.
 5. **Share with the station:** type the station code → **Create fim.enc** → upload it to `app/public/` on GitHub. Every device that opens the app online picks it up by itself and keeps any newer local updates.
 
+## 2e. Schematics tab (📐 SCHEM)
+
+131 figures from the FlightSafety **Q400 Maintenance Schematic Manual Rev 4** (training material), in 18 ATA chapters.
+
+* **Search every label on every drawing** (relays, CBs, connectors, components: `K5`, `PSEU`, `WOW`…) or by title / ATA.
+* **Viewer:** pinch / wheel zoom up to 1400% with a 200 dpi HD image, drag to pan, full screen, search hits highlighted on the drawing with **Next ▶**.
+* **Tap any label:** highlight it, find it in all schematics, or search the FIM for it.
+* **🖍 Highlighter** in 4 colours to trace a circuit (training), saved per figure on the device.
+* **Linked both ways:** each figure lists its FIM tasks (▶ Guided) and MEL items; FIM task pages, guided mode and MEL items show **📐 Schematics** chips.
+* **Protected like the FIM:** every figure is a separate AES-256 encrypted file under the station code (`app/public/schem/`). The code typed at unlock opens them; **Save all for offline (31 MB)** keeps the whole manual on the device.
+
+Build (local, keep `schem_build/` private):
+
+```bat
+python ingest/build_schematics.py "Schematics-Q400-MSM-Rev-4-0.pdf" fim.json -o schem_build
+cd app
+node scripts/encrypt-schem.mjs ../schem_build "STATION-CODE"
+npm run build:offline -- fim.json --schem ../schem_build     REM offline file with schematics
+```
+
+Training use only: for maintenance actions use the approved WM / AMM / FIM.
+
 ## Reliability checks
 
 | Check | Command | Result (Dec 2026, 2,572 tasks) |
@@ -86,6 +108,7 @@ Share the code only with station staff. **Never** commit the code, `fim.json` or
 | Browser parser vs Python parser | `npm run test:parity -- <pdf folder> <fim.json>` | 2,510 identical structures, 99.92% step-text match |
 | Re-upload of the same FIM | `npx tsx tests/falsechange.mts <pdf folder> <fim.json>` | 0 false "CHANGED"; differences only flagged as SAME REV (never preselected) |
 | Unit tests (invented sample data) | `npm test` | run on every deploy; the deploy stops if one fails |
+| Schematics | 131 / 131 figures with titles and labels; 127 linked to FIM tasks | encrypted per figure, offline tested |
 
 Safety rules built into the app:
 * A step is **hidden only when the aircraft's effectivity number is in no range**. Steps that apply only with a service bulletin (`Post SB84-…`) stay visible with a **⚠ check SB status** warning.

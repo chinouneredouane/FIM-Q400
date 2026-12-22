@@ -21,7 +21,7 @@ function precacheList(): Plugin {
         }
       }
       walk(dist)
-      const list = files.filter((f) => !/\/data\/|sw\.js$|precache\.json$/.test(f))
+      const list = files.filter((f) => !/\/data\/|\/schem\/|sw\.js$|precache\.json$/.test(f))
       fs.writeFileSync(path.join(dist, 'precache.json'), JSON.stringify(list))
     },
   }

@@ -23,6 +23,7 @@ import type { FimData, MelMapItem, Settings, Task } from './types';
 import { TaskView } from './TaskView';
 import { MelHome, MelItemView } from './MelView';
 import { UpdatePage } from './UpdatePage';
+import { SchemHome, SchemViewer } from './SchemView';
 import { decryptFim, isStationFile, sha256 } from './crypto';
 import { localUpdatedTasks } from './updates';
 import { Guide } from './Guide';
@@ -124,11 +125,15 @@ export default function App() {
   if (!data || !index) return <div className="page loading">Loading FIM…</div>;
 
   const ctx: Ctx = { data, byId, settings, setSettings, openPdf };
-  const [, route, a1] = hash.split('/');
+  const [path, query = ''] = hash.split('?');
+  const qp = new URLSearchParams(query);
+  const [, route, a1] = path.split('/');
 
   let body;
   if (route === 'task' && a1) body = <TaskView ctx={ctx} id={decodeURIComponent(a1)} />;
   else if (route === 'guide' && a1) body = <Guide ctx={ctx} id={decodeURIComponent(a1)} />;
+  else if (route === 'schem' && a1 === 'fig' && path.split('/')[3]) body = <SchemViewer ctx={ctx} no={decodeURIComponent(path.split('/')[3])} q0={qp.get('q') || ''} />;
+  else if (route === 'schem') body = <SchemHome ctx={ctx} />;
   else if (route === 'mel' && a1 === 'item' && hash.split('/')[3]) body = <MelItemView ctx={ctx} id={decodeURIComponent(hash.split('/')[3])} />;
   else if (route === 'mel' && a1 === 'ata' && hash.split('/')[3]) body = <MelHome ctx={ctx} ata={decodeURIComponent(hash.split('/')[3])} />;
   else if (route === 'mel') body = <MelHome ctx={ctx} />;
@@ -148,6 +153,7 @@ export default function App() {
           <a href="#/" className={route === '' || route === undefined || route === 'task' || route === 'guide' ? 'on' : ''}>🔧 FIM</a>
           <a href="#/ata" className={route === 'ata' ? 'on' : ''}>ATA</a>
           <a href="#/mel" className={route === 'mel' ? 'on' : ''}>🛠 MEL</a>
+          <a href="#/schem" className={route === 'schem' ? 'on' : ''}>📐 SCHEM</a>
           <a href="#/settings" className={route === 'settings' ? 'on' : ''}>⚙</a>
         </nav>
         <div className="acft" title="Aircraft used for effectivity filtering">

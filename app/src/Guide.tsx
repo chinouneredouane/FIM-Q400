@@ -4,6 +4,7 @@ import { TypeBadge, go } from './App';
 import { Notes, RefLink, RichText, SbWarn } from './Content';
 import { effSb, effStatus, flattenSteps, lsGet, lsSet } from './lib';
 import { AtlModal } from './Atl';
+import { FigureChips, useFiguresForTask } from './SchemView';
 import type { GuideSession, LogEntry, Step } from './types';
 
 const now = () => new Date().toISOString();
@@ -26,6 +27,7 @@ export function Guide({ ctx, id }: { ctx: Ctx; id: string }) {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [endReason, setEndReason] = useState<'fixed' | 'exhausted' | null>(null);
   const [showAtl, setShowAtl] = useState(false);
+  const figs = useFiguresForTask(frame.taskId);
 
   if (!task) {
     return (
@@ -107,6 +109,7 @@ export function Guide({ ctx, id }: { ctx: Ctx; id: string }) {
         <a className="muted" href={`#/task/${task.id}`}>full task ↗</a>
       </div>
 
+      <FigureChips figs={figs} />
       <div className="progress">
         <div style={{ width: `${Math.min(100, (Math.min(idx, workSteps) / Math.max(1, workSteps)) * 100)}%` }} />
       </div>

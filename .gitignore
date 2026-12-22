@@ -16,3 +16,7 @@ __pycache__/
 # offline single-file builds contain FIM content
 app/offline/
 app/offline-build/
+
+# schematics build output (FlightSafety training material)
+schem_build/
+*.webp

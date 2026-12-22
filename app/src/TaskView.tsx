@@ -5,12 +5,14 @@ import { ATA } from './ata';
 import { BlockView, Notes, RefLink, SbWarn } from './Content';
 import { effSb, effStatus, flattenSteps, fmtDate, lsGet, lsSet } from './lib';
 import { AtlModal } from './Atl';
+import { FigureChips, useFiguresForTask } from './SchemView';
 
 export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
   const t = ctx.byId.get(id);
   const msn = ctx.settings.msn;
   const [open, setOpen] = useState<Record<number, boolean>>({});
   const [showAtl, setShowAtl] = useState(false);
+  const figs = useFiguresForTask(t?.id);
 
   useEffect(() => {
     if (!t) return;
@@ -81,6 +83,7 @@ export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
         </details>
       )}
 
+      <FigureChips figs={figs} />
       {(t.mel?.length ?? 0) > 0 && (
         <div className="linkbox mel-back">
           <b>🛠 Related MEL items:</b>{' '}
