@@ -1,5 +1,6 @@
 import MiniSearch from 'minisearch';
 import type { Block, FimData, MelMapItem, Settings, Step, Task } from './types';
+import { decryptFim, sha256 } from './crypto';
 
 /* ------------------------------------------------------------------ ids */
 export const ID_FULL = /(\d\d)[\s\-\u2212\u2013]?(\d\d)[\s\-\u2212\u2013]?(\d\d)[\s\-\u2212\u2013]?(\d{3})[\s\-\u2212\u2013]?(\d{3})/;
@@ -7,7 +8,14 @@ export const ID_FULL = /(\d\d)[\s\-\u2212\u2013]?(\d\d)[\s\-\u2212\u2013]?(\d\d)
 /** "TASK 79−30−00−810−806" / "7930008108 06" -> "79-30-00-810-806" */
 export function normTaskId(s: string): string | null {
   const m = s.match(ID_FULL);
-  return m ? `${m[1]}-${m[2]}-${m[3]}-${m[4]}-${m[5]}` : null;
+  if (m) return `${m[1]}-${m[2]}-${m[3]}-${m[4]}-${m[5]}`;
+  // digits typed without dashes, possibly with spaces: "7930008108 06"
+  const t = s.replace(/^\s*TASK\s*/i, '');
+  if (/^[\d\s\-\u2212\u2013]+$/.test(t)) {
+    const d = t.replace(/\D/g, '');
+    if (d.length === 12) return `${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4, 6)}-${d.slice(6, 9)}-${d.slice(9, 12)}`;
+  }
+  return null;
 }
 
 /** "21-51-01", "21 51", "2151", "21" -> "21-51-01" style prefix used for ATA / MEL lookups */
@@ -111,23 +119,15 @@ export async function loadData(): Promise<{ data: FimData; source: Source }> {
 }
 
 let lockedBlob: Uint8Array | null = null;
+export const getLockedBlob = () => lockedBlob;
 
-/** Decrypts the station copy with the access code, saves it on this device, returns it. */
+/** Decrypts the station copy with the access code, saves it (and the code) on this device. */
 export async function unlockData(code: string): Promise<FimData> {
   if (!lockedBlob) throw new Error('No encrypted FIM on this site.');
-  const b = lockedBlob;
-  const salt = b.slice(9, 25), iv = b.slice(25, 37), ct = b.slice(37);
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code.trim().toUpperCase()), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-  let gz: ArrayBuffer;
-  try {
-    gz = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
-  } catch {
-    throw new Error('Wrong access code.');
-  }
-  const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const d = JSON.parse(await new Response(stream).text()) as FimData;
+  const d = await decryptFim(lockedBlob, code);
   await kvSet('fim', d);
+  await kvSet('stationCode', code.trim().toUpperCase());
+  await kvSet('stationHash', await sha256(lockedBlob));
   try { await navigator.storage?.persist?.(); } catch { /* ignore */ }
   return d;
 }
@@ -177,13 +177,36 @@ export function parseMelCsv(text: string): MelMapItem[] {
 }
 
 /* ------------------------------------------------------------------ effectivity */
-export function effApplies(task: Task, eff: string | undefined, msn: string): boolean {
-  if (!eff || !msn) return true;
+export type EffStatus = 'yes' | 'cond' | 'no';
+
+/**
+ * Does an effectivity label apply to the aircraft's FIM effectivity number?
+ *  yes  - the number is in an unconditional range (or no number set / label is ALL)
+ *  cond - the number is only in a range that depends on SB status (e.g. "Post SB84-34-10")
+ *  no   - the number is in no range at all
+ * Safety rule: a step is hidden only on "no".
+ */
+export function effStatus(task: Task, eff: string | undefined | null, msn: string): EffStatus {
+  if (!eff || !msn) return 'yes';
   const n = parseInt(msn, 10);
-  if (!Number.isFinite(n)) return true;
-  const ranges = task.effMap[eff];
-  if (!ranges) return true;
-  return ranges.some(([a, b]) => n >= a && n <= b);
+  if (!Number.isFinite(n)) return 'yes';
+  const e = task.effMap[eff];
+  if (!e) return 'yes';
+  const inR = (r: number[][]) => r.some(([a, b]) => n >= a && n <= b);
+  if (Array.isArray(e)) return inR(e) ? 'yes' : 'no';
+  if (inR(e.r)) return 'yes';
+  if (inR(e.c)) return 'cond';
+  return 'no';
+}
+
+export function effApplies(task: Task, eff: string | undefined | null, msn: string): boolean {
+  return effStatus(task, eff, msn) !== 'no';
+}
+
+/** SB conditions written in an effectivity label (for the "check SB status" warning). */
+export function effSb(task: Task, eff: string | undefined | null): string[] {
+  const e = eff ? task.effMap[eff] : undefined;
+  return e && !Array.isArray(e) ? e.sb : [];
 }
 
 /* ------------------------------------------------------------------ search */
@@ -257,6 +280,7 @@ export function flattenSteps(task: Task, msn: string): Step[] {
         notes: b.notes,
         refs: b.refs || [],
         closeout: !!b.closeout,
+        fix: !!b.fix,
         eff: b.eff || st.eff,
       });
       st.blocks.forEach((b) => walk(b, [], ''));

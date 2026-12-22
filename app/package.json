@@ -8,10 +8,13 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "build:offline": "node scripts/make-offline.mjs"
+    "build:offline": "node scripts/make-offline.mjs",
+    "test": "vitest run tests/unit.test.ts",
+    "test:parity": "tsx tests/parity.mts"
   },
   "dependencies": {
     "minisearch": "^7.2.0",
+    "pdfjs-dist": "^4.10.38",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -21,8 +24,10 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.98.0",
+    "tsx": "^4.23.16",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
   }
 }

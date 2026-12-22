@@ -22,6 +22,9 @@ import {
 import type { FimData, MelMapItem, Settings, Task } from './types';
 import { TaskView } from './TaskView';
 import { MelHome, MelItemView } from './MelView';
+import { UpdatePage } from './UpdatePage';
+import { decryptFim, isStationFile, sha256 } from './crypto';
+import { localUpdatedTasks } from './updates';
 import { Guide } from './Guide';
 import { openFimPdf, pickPdfFolder, pdfFolderName } from './pdfFolder';
 
@@ -57,11 +60,16 @@ export default function App() {
   const [mel, setMel] = useState<MelMapItem[]>([]);
   const hash = useHash();
 
+  const [toast, setToast] = useState('');
   useEffect(() => {
     loadData()
       .then(({ data, source }) => {
         setData(data);
         setSource(source);
+        if (source === 'local') stationSync(data).then((r) => {
+          if (r?.data) { setData(r.data); setToast(r.msg); }
+          else if (r?.msg) setToast(r.msg);
+        });
       })
       .catch((e) => setErr(String(e)));
     kvGet<MelMapItem[]>('mel').then((m) => m && setMel(m));
@@ -125,6 +133,7 @@ export default function App() {
   else if (route === 'mel' && a1 === 'ata' && hash.split('/')[3]) body = <MelHome ctx={ctx} ata={decodeURIComponent(hash.split('/')[3])} />;
   else if (route === 'mel') body = <MelHome ctx={ctx} />;
   else if (route === 'ata') body = <AtaBrowser ctx={ctx} prefix={a1 ? decodeURIComponent(a1) : ''} mel={mel} />;
+  else if (route === 'update') body = <UpdatePage ctx={ctx} setData={setData} />;
   else if (route === 'settings')
     body = <SettingsPage ctx={ctx} source={source} onFile={loadFile} mel={mel} setMel={async (m) => { setMel(m); await kvSet('mel', m); }} onClear={async () => { await kvSet('fim', null); location.reload(); }} />;
   else body = <Home ctx={ctx} index={index} mel={mel} demo={source === 'demo'} onFile={loadFile} />;
@@ -145,6 +154,9 @@ export default function App() {
           {settings.msn || settings.reg ? <>{settings.reg || 'A/C'}{settings.msn && ` · EFF ${settings.msn}`}</> : <a href="#/settings" className="warn-link">Set aircraft</a>}
         </div>
       </header>
+      {toast && (
+        <div className="banner toast" onClick={() => setToast('')}>{toast} <span className="muted">(tap to close)</span></div>
+      )}
       {source === 'demo' && (
         <div className="banner demo">
           DEMO DATA — invented example tasks only. Load your own <b>fim.json</b> in <a href="#/settings">Settings</a>.
@@ -158,6 +170,45 @@ export default function App() {
       </footer>
     </>
   );
+}
+
+/* ------------------------------------------------------------------ station sync */
+/**
+ * When online: if the station file on the website changed since this device last loaded it,
+ * decrypt it with the code saved at unlock and use it, then re-apply updates made on this
+ * device that are newer than the station version of the same task.
+ */
+async function stationSync(current: FimData): Promise<{ data?: FimData; msg: string } | null> {
+  if (!navigator.onLine || location.protocol === 'file:') return null;
+  try {
+    const r = await fetch(`${import.meta.env.BASE_URL}fim.enc`, { cache: 'no-cache' });
+    if (!r.ok) return null;
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (!isStationFile(buf)) return null;
+    const hash = await sha256(buf);
+    if (hash === (await kvGet<string>('stationHash'))) return null;
+    const code = await kvGet<string>('stationCode');
+    if (!code) return { msg: '📡 A new station FIM is on the website. Remove the stored FIM in Settings and unlock again with the station code to get it.' };
+    const fresh = await decryptFim(buf, code);
+    const mine = await localUpdatedTasks(current);
+    let kept = 0;
+    for (const t of mine) {
+      const i = fresh.tasks.findIndex((x) => x.id === t.id);
+      const st = i >= 0 ? fresh.tasks[i] : null;
+      if (!st || (t.rev && st.rev && t.rev > st.rev)) {
+        if (i >= 0) fresh.tasks[i] = t; else fresh.tasks.push(t);
+        kept++;
+      }
+    }
+    const revs = fresh.tasks.map((t) => t.rev).filter(Boolean).sort() as string[];
+    fresh.meta.latestPageRev = revs[revs.length - 1] || fresh.meta.latestPageRev;
+    fresh.meta.taskCount = fresh.tasks.length;
+    await kvSet('fim', fresh);
+    await kvSet('stationHash', hash);
+    return { data: fresh, msg: `📡 FIM updated from the station copy (${fresh.meta.taskCount} tasks, newest page ${fmtDate(fresh.meta.latestPageRev)})${kept ? `, ${kept} newer local update(s) kept` : ''}.` };
+  } catch (e) {
+    return { msg: `Station update check failed: ${e instanceof Error ? e.message : e}` };
+  }
 }
 
 /* ------------------------------------------------------------------ home / search */
@@ -509,6 +560,10 @@ function SettingsPage({
       <p className="hint">
         Make fim.json on your PC with <code>python ingest/fim_ingest.py "C:\…\FIM Q400" -o fim.json</code>. It is stored only in this browser (IndexedDB) and is never uploaded.
       </p>
+
+      <h2>FIM revisions</h2>
+      <a className="btn primary" href="#/update">📥 Update the FIM from a revision PDF</a>
+      <p className="hint">Reads revised task PDFs, shows what changed, applies only what you approve, and can share the update with the whole station.</p>
 
       <h2>MEL map (optional)</h2>
       <p>{mel.length ? `${mel.length} MEL items loaded.` : 'No MEL table loaded.'}</p>

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import type { Ctx } from './App';
 import { TypeBadge, go } from './App';
 import { ATA } from './ata';
-import { BlockView, Notes, RefLink } from './Content';
-import { effApplies, flattenSteps, fmtDate, lsGet, lsSet } from './lib';
+import { BlockView, Notes, RefLink, SbWarn } from './Content';
+import { effSb, effStatus, flattenSteps, fmtDate, lsGet, lsSet } from './lib';
 import { AtlModal } from './Atl';
 
 export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
@@ -113,10 +113,12 @@ export function TaskView({ ctx, id }: { ctx: Ctx; id: string }) {
           {isOpen(s.num, s.role) &&
             s.subtasks.map((st, i) => {
               const moved = st.role && st.role !== s.role;
-              const ok = effApplies(t, st.eff, msn);
+              const es = effStatus(t, st.eff, msn);
+              const ok = es !== 'no';
               return (
                 <div key={i} className={`subtask ${ok ? '' : 'not-eff'}`}>
                   {st.id && <div className="st-id">Subtask {st.id}{st.eff && <span className="eff"> · ON A/C {st.eff}</span>}{moved && <span className="eff"> · used as fault isolation in guided mode</span>}</div>}
+                  {es === 'cond' && <SbWarn sb={effSb(t, st.eff)} msn={msn} />}
                   <Notes notes={st.pre} ctx={ctx} />
                   {st.blocks.map((b, j) => <BlockView key={j} b={b} ctx={ctx} task={t} msn={msn} />)}
                 </div>

@@ -25,6 +25,9 @@ const fcode = (id: string) => id.split('-')[4] ? id.split('-')[3] : '';
 /** Turns an FIM step sentence into a short ATL action line. */
 export function stepToAtl(text: string, refs: Ref[] = []): string {
   let t = clean(text);
+  // decision steps: "Yes. Do an engine operational test. Does the fault code reoccur? 1 No. ..."
+  t = t.replace(/^(?:Yes|No)\.\s*/i, '');
+  t = t.split(/(?<=[.?])\s+(?=[A-Z0-9])/)[0].replace(/[.?]$/, '');
   t = t.replace(/^If (the )?(fault|problem) (still )?continues?,?\s*/i, '');
   t = t.replace(/^If (the )?.*? (is|are) (unserviceable|defective|damaged|not correct)[^,]*,\s*/i, '');
   let m: RegExpMatchArray | null;
@@ -33,7 +36,7 @@ export function stepToAtl(text: string, refs: Ref[] = []): string {
   t = t.replace(/^If (the )?(message|indication) is [^,]+,\s*/i, '');
   if ((m = t.match(/^(?:remove and )?replace (?:the )?(.+?)$/i))) return `${m[1].replace(/ that follows?/i, '')} REPLACED${refTxt(refs)}`.toUpperCase();
   if ((m = t.match(/^repair (?:the )?(.+?)$/i))) return `${m[1]} REPAIRED${refTxt(refs)}`.toUpperCase();
-  if ((m = t.match(/^(?:do|make) (?:a |an |the )?(.+? test.*?)$/i))) return `${m[1]} PERFORMED${refTxt(refs)}`.toUpperCase();
+  if ((m = t.match(/^(?:do|make) (?:a |an |the )?(.+? test)\b.*$/i))) return `${m[1]} PERFORMED${refTxt(refs)}`.toUpperCase();
   if ((m = t.match(/^(?:clean) (?:the )?(.+?)$/i))) return `${m[1]} CLEANED${refTxt(refs)}`.toUpperCase();
   if ((m = t.match(/^(?:adjust) (?:the )?(.+?)$/i))) return `${m[1]} ADJUSTED${refTxt(refs)}`.toUpperCase();
   if ((m = t.match(/^(?:reset) (?:the )?(.+?)$/i))) return `${m[1]} RESET${refTxt(refs)}`.toUpperCase();

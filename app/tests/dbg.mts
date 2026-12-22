@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { pdfToLayoutText } from '../src/parser/pdfText.ts';
+import { parseFimPdfText } from '../src/parser/fimParser.ts';
+const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(process.argv[2])), verbosity: 0 }).promise;
+const t = await pdfToLayoutText(doc as any);
+const tasks = parseFimPdfText(t, process.argv[2]);
+console.log('tasks', tasks.map((x) => x.id), 'pages', t.split('\f').length);
+for (const x of tasks) console.log(x.id, x.sections.map((s) => `${s.num}.${s.name}[${s.subtasks.length}]`).join(' | '));
+const pages = t.split('\f'); pages.forEach((p, i) => { const m = p.match(/TASK\s+\S+/g); if (m) console.log('page', i + 1, m); });

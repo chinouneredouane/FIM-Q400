@@ -24,6 +24,10 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - name: Type check
+        run: npx tsc -b
+      - name: Unit tests (deploy stops if any test fails)
+        run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,5 +1,5 @@
 import type { Block, Note, Ref, Task } from './types';
-import { refUrl } from './lib';
+import { effSb, effStatus, refUrl } from './lib';
 import type { Ctx } from './App';
 
 /** Turns "Refer to FIM TASK 21-25-00-810-805" inside text into links. */
@@ -58,10 +58,12 @@ export function Notes({ notes, ctx }: { notes?: Note[]; ctx: Ctx }) {
 }
 
 export function BlockView({ b, ctx, task, msn }: { b: Block; ctx: Ctx; task: Task; msn: string }) {
-  const effOk = !b.eff || !msn || (task.effMap[b.eff] ? task.effMap[b.eff].some(([a, z]) => +msn >= a && +msn <= z) : true);
+  const st = effStatus(task, b.eff, msn);
+  const effOk = st !== 'no';
   return (
     <div className={`blk ${effOk ? '' : 'not-eff'}`}>
       {b.eff && <div className="eff">ON A/C {b.eff}{!effOk && ' — not applicable to A/C ' + msn}</div>}
+      {st === 'cond' && <SbWarn sb={effSb(task, b.eff)} msn={msn} />}
       <div className="blk-line">
         <span className="lbl">{b.label}</span>
         <span>
@@ -76,6 +78,14 @@ export function BlockView({ b, ctx, task, msn }: { b: Block; ctx: Ctx; task: Tas
           {b.children.map((c, i) => <BlockView key={i} b={c} ctx={ctx} task={task} msn={msn} />)}
         </div>
       )}
+    </div>
+  );
+}
+
+export function SbWarn({ sb, msn }: { sb: string[]; msn: string }) {
+  return (
+    <div className="sbwarn">
+      ⚠ For A/C {msn} this applies only with: <b>{sb.join(' / ')}</b>. Check the aircraft's SB status.
     </div>
   );
 }

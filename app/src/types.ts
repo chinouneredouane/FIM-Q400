@@ -10,6 +10,8 @@ export type Block = {
   eff?: string;
   refs?: Ref[];
   closeout?: boolean;
+  /** corrective action (replace / repair / return to service) */
+  fix?: boolean;
   children?: Block[];
 };
 
@@ -42,7 +44,8 @@ export type Task = {
   cds: [string, string][];
   links: string[];
   linkedFrom: string[];
-  effMap: Record<string, [number, number][]>;
+  /** effectivity label -> ranges, or {r: ranges, c: ranges that depend on SB status, sb: SB conditions} */
+  effMap: Record<string, number[][] | { r: number[][]; c: number[][]; sb: string[] }>;
   sections: Section[];
   file: string;
   /** entries from the FIM fault lists (99-01-02..05): [kind, message, level, description, fault code] */
@@ -103,6 +106,8 @@ export type Step = {
   notes?: Note[];
   refs: Ref[];
   closeout: boolean;
+  /** corrective action step: offer "fault corrected" */
+  fix?: boolean;
   eff?: string;
 };
 

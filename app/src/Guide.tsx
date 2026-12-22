@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Ctx } from './App';
 import { TypeBadge, go } from './App';
-import { Notes, RefLink, RichText } from './Content';
-import { flattenSteps, lsGet, lsSet } from './lib';
+import { Notes, RefLink, RichText, SbWarn } from './Content';
+import { effSb, effStatus, flattenSteps, lsGet, lsSet } from './lib';
 import { AtlModal } from './Atl';
 import type { GuideSession, LogEntry, Step } from './types';
 
@@ -118,6 +118,7 @@ export function Guide({ ctx, id }: { ctx: Ctx; id: string }) {
             {step.subtaskId && <> · Subtask {step.subtaskId}</>}
             {step.eff && <span className="eff"> · ON A/C {step.eff}</span>}
           </div>
+          {effStatus(task, step.eff, msn) === 'cond' && <SbWarn sb={effSb(task, step.eff)} msn={msn} />}
           {step.context.map((c, i) => (
             <div key={i} className="ctx"><RichText text={c} ctx={ctx} /></div>
           ))}
@@ -139,7 +140,7 @@ export function Guide({ ctx, id }: { ctx: Ctx; id: string }) {
                   {ctx.byId.get(r.id) ? <small>{ctx.byId.get(r.id)!.message}</small> : <small>not in loaded data</small>}
                 </button>
               ))}
-            {step.closeout ? (
+            {step.closeout || step.fix ? (
               <>
                 <button className="ok" onClick={() => { setEndReason('fixed'); setIdx(workSteps, log('Fault corrected → Close Out', step, 'fixed')); }}>
                   ✅ Done — fault corrected → Close Out

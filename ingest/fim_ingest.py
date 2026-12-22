@@ -28,7 +28,7 @@ import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-DASHES = {"\u2212": "-", "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u00ad": "-"}
+DASHES = {"\u2212": "-", "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013\u2013": "--", "\u00ad": "-"}
 BULLET = "\u2013"  # en dash used as list bullet in the FIM
 
 ID_RE = r"\d\d-\d\d-\d\d-\d{3}-\d{3}"
@@ -64,8 +64,10 @@ NOISE = [
     re.compile(r"^\s*FAULT ISOLATION MANUAL\s*$"),
     re.compile(r"^\s*MAINTENANCE PRACTICES\s*$"),
     re.compile(r"^\s*EFFECTIVITY:.*$"),
+    re.compile(r"^\s*\d\d-\d\d-\d\d\s*$"),  # footer ATA number on its own line
 ]
-FOOT_PAGE = re.compile(r"^\s*(\d\d-\d\d-\d\d)\s+(?:([A-Z][a-z]{2}))?\s*Page\s+(\d+)\s*$")
+FOOT_PAGE = re.compile(r"^\s*(\d\d-\d\d-\d\d)?\s*(?:([A-Z][a-z]{2}))?\s*Page\s+(\d+(?:\.\d+)?)\s*$")
+FOOT_ATA_MON = re.compile(r"^\s*\d\d-\d\d-\d\d\s+([A-Z][a-z]{2})\s*$")
 FOOT_DATE = re.compile(r"^\s*(?:([A-Z][a-z]{2})\s+)?(\d\d)/(\d{4})\s*$")
 
 
@@ -94,8 +96,51 @@ def normalise(text: str) -> str:
 
 
 # --------------------------------------------------------------------------- effectivity
+SB_RE = re.compile(r"\b(?:Pre|Post)\s+SB\s?\d+(?:-[0-9A-Z]+)+", re.I)
+
+
+def parse_eff_full(s: str):
+    """Compound effectivity -> {"r": unconditional ranges, "c": ranges that depend on SB status, "sb": [conditions]}.
+    'ON A/C 003-004 and ON A/C 008-009 Post SB84-34-10' ->
+        {"r": [[3,4]], "c": [[8,9]], "sb": ["Post SB84-34-10"]}.  'ALL' -> None"""
+    s = re.sub(r"\s+", " ", s.strip().rstrip("."))
+    if s.upper().startswith("ALL"):
+        return None
+    groups = re.split(r"\band ON A/C\b|\bON A/C\b", s)
+    r, c, sbs = [], [], []
+    for g in groups:
+        if not g.strip():
+            continue
+        conds = SB_RE.findall(g)
+        nums = SB_RE.sub(" ", g)
+        nums = re.split(r"\b(?:and|or)\b|[()]", nums)[0] if conds else nums
+        rng = []
+        for part in re.split(r"[,\s]+", nums):
+            m = re.match(r"^(\d{1,4})(?:-(\d{1,4}))?$", part)
+            if m:
+                a = int(m.group(1)); b = int(m.group(2) or a)
+                rng.append([a, b])
+        if conds:
+            c += rng
+            for x in conds:
+                if x not in sbs:
+                    sbs.append(x)
+        else:
+            r += rng
+    if not r and not c:
+        return None
+    return {"r": r, "c": c, "sb": sbs}
+
+
 def parse_eff(s: str):
-    """'001, 003-004, 006' -> [[1,1],[3,4],[6,6]] ; 'ALL' -> None"""
+    """'001, 003-004, 006' -> [[1,1],[3,4],[6,6]] ; 'ALL' -> None (all ranges, conditional included)"""
+    full = parse_eff_full(s)
+    if full is None:
+        return None
+    return (full["r"] + full["c"]) or None
+
+
+def _old_parse_eff(s: str):
     s = s.strip().rstrip(".")
     if s.upper().startswith("ALL"):
         return None
@@ -135,6 +180,11 @@ def level_of(m):
 
 
 REFROW_RE = re.compile(r"^\s*(?:FIM|AMM|WM|IPC|SRM|SSM|CMM|SB|SIL)\s+(?:TASK\s+)?\d\d-\S+\s{3,}\S")
+
+
+FIX_RE = re.compile(
+    r"^(?:(?:Yes|No)\.\s*)?(?:If [^.]*?,\s*)?(?:remove and )?(?:replace|repair|install a new|reinstall|return to service)\b"
+    r"|\bReturn to service\b", re.I)
 
 
 def is_table_row(line: str, block: Block | None) -> bool:
@@ -186,6 +236,8 @@ def block_to_dict(b: Block):
         d["refs"] = r
     if re.search(r"\bdo the close ?out\b", text, re.I):
         d["closeout"] = True
+    elif FIX_RE.search(text):
+        d["fix"] = True  # corrective action: offer "fault corrected" in guided mode
     if b.children:
         d["children"] = [block_to_dict(c) for c in b.children]
     return d
@@ -202,6 +254,7 @@ def parse_task_text(raw: str, filename: str = "") -> dict:
     eff_label = "ALL"
     eff_ranges = None
     eff_labels: list[str] = []
+    eff_open = False
 
     sections: list[dict] = []
     cur_section = None
@@ -237,14 +290,21 @@ def parse_task_text(raw: str, filename: str = "") -> dict:
             continue
         if any(p.match(line) for p in NOISE):
             continue
+        fam = FOOT_ATA_MON.match(line)
+        if fam and fam.group(1) in MONTHS:
+            pending_month = fam.group(1)
+            continue
         fp = FOOT_PAGE.match(line)
         if fp:
-            pending_month = fp.group(2)
+            pending_month = fp.group(2) or pending_month
             continue
         fd = FOOT_DATE.match(line)
         if fd:
             mon = fd.group(1) or pending_month
-            if mon in MONTHS:
+            if not mon and 1 <= int(fd.group(2)) <= 12:
+                # footer printed as MM/YYYY (no month name, no day)
+                rev_dates.append(dt.date(int(fd.group(3)), int(fd.group(2)), 1))
+            elif mon in MONTHS:
                 try:
                     rev_dates.append(dt.date(int(fd.group(3)), MONTHS.index(mon) + 1, int(fd.group(2))))
                 except ValueError:
@@ -258,12 +318,23 @@ def parse_task_text(raw: str, filename: str = "") -> dict:
                 rev_dates.append(dt.date(int(m.group(3)), MONTHS.index(m.group(1)) + 1, int(m.group(2))))
             continue
 
-        em = EFF_RE.match(line)
-        if em:
-            eff_label = em.group(1).strip()
-            eff_ranges = parse_eff(eff_label)
+        if eff_open:
+            st_ = line.strip()
+            if (re.match(r"^(?:\d{3}|and\b|or\b|ON A/C|A/C|SB\d|Pre\b|Post\b|\(|\d{1,3}\)|[A-Z]?\d*-?\d+\))", st_)
+                    and not TASK_RE.match(line) and not SUBTASK_RE.match(line)
+                    and not (SECTION_RE.match(line) and task_id) and not LABEL_RE.match(line)):
+                eff_label = re.sub(r"\s+", " ", eff_label + " " + st_).strip()
+                eff_ranges = parse_eff(eff_label)
+                continue
+            eff_open = False
             if eff_label not in eff_labels:
                 eff_labels.append(eff_label)
+
+        em = EFF_RE.match(line)
+        if em:
+            eff_label = re.sub(r"\s+", " ", em.group(1).strip())
+            eff_open = True
+            eff_ranges = parse_eff(eff_label)
             continue
 
         tm = TASK_RE.match(line)
@@ -344,9 +415,13 @@ def parse_task_text(raw: str, filename: str = "") -> dict:
             c = container()
             c["_pre"].append({"kind": "TEXT", "lines": [line]})
 
+    if eff_open and eff_label not in eff_labels:
+        eff_labels.append(eff_label)
+
     # ------------------------------------------------------------------ build output
     title = " ".join(title_lines).strip()
     title = re.sub(r"\s+", " ", title)
+    title = re.sub(r"\s*-\s*(Fault Isolation|FAULT ISOLATION)\s*$", r" - \1", title)
     tmatch = re.match(r"^(.*?)\s*\(([^()]+)\)\s*-\s*Fault Isolation\s*$", title)
     message = tmatch.group(1).strip() if tmatch else re.sub(r"\s*-\s*Fault Isolation\s*$", "", title)
     msg_type = tmatch.group(2).strip() if tmatch else None
@@ -407,9 +482,9 @@ def parse_task_text(raw: str, filename: str = "") -> dict:
 
     eff_map = {}
     for lab in eff_labels:
-        rng = parse_eff(lab)
-        if rng:
-            eff_map[lab] = rng
+        full = parse_eff_full(lab)
+        if full:
+            eff_map[lab] = full if (full["c"] or full["sb"]) else full["r"]
 
     return {
         "id": task_id,

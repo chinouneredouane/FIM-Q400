@@ -1,16 +1,20 @@
 // FIM Q400 service worker: keeps the app usable with no network.
 // Network first (so updates arrive), cache as fallback.
-const CACHE = 'fim-q400-v4';
+const CACHE = 'fim-q400-v5';
 const SHELL = ['./', './index.html', './demo.json', './favicon.svg', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
     await c.addAll(SHELL);
-    // also cache the built JS/CSS referenced by index.html
-    const html = await (await fetch('./index.html', { cache: 'no-cache' })).text();
-    const assets = [...html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g)].map((m) => m[1]);
-    await c.addAll(assets);
+    // every built file (list written at build time), incl. the PDF reader and the station file
+    try {
+      const list = await (await fetch('./precache.json', { cache: 'no-cache' })).json();
+      await c.addAll(list);
+    } catch (e) {
+      const html = await (await fetch('./index.html', { cache: 'no-cache' })).text();
+      await c.addAll([...html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g)].map((m) => m[1]));
+    }
     await self.skipWaiting();
   })());
 });

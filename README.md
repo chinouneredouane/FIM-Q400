@@ -67,6 +67,31 @@ git add public/fim.enc && git commit -m "FIM update" && git push
 
 Share the code only with station staff. **Never** commit the code, `fim.json` or the PDFs.
 
+## 2d. FIM revisions from PDF (in the app)
+
+**Settings → 📥 Update the FIM from a revision PDF** (or `#/update`):
+
+1. Drop one or more revised FIM PDFs: single task files or a package with several tasks.
+2. The app reads them in the browser (pdf.js, nothing is uploaded) and lists every task:
+   **NEW TASK**, **CHANGED** (newer revision), **NO CHANGE**, **SAME REV** (text read slightly differently, same date: not selected) or **OLDER REV** (warning, not selected).
+3. **Show changes** gives a line-by-line comparison (green = added, red = removed).
+4. **Apply** updates the device. Search, MEL links, guided mode and ATL use the new version straight away. Every update can be **undone** from the history.
+5. **Share with the station:** type the station code → **Create fim.enc** → upload it to `app/public/` on GitHub. Every device that opens the app online picks it up by itself and keeps any newer local updates.
+
+## Reliability checks
+
+| Check | Command | Result (Dec 2026, 2,572 tasks) |
+|---|---|---|
+| PDF text captured by the parser | `python audit/coverage.py` (local) | 99.988% of words; the rest are repeated page headers |
+| Browser parser vs Python parser | `npm run test:parity -- <pdf folder> <fim.json>` | 2,510 identical structures, 99.92% step-text match |
+| Re-upload of the same FIM | `npx tsx tests/falsechange.mts <pdf folder> <fim.json>` | 0 false "CHANGED"; differences only flagged as SAME REV (never preselected) |
+| Unit tests (invented sample data) | `npm test` | run on every deploy; the deploy stops if one fails |
+
+Safety rules built into the app:
+* A step is **hidden only when the aircraft's effectivity number is in no range**. Steps that apply only with a service bulletin (`Post SB84-…`) stay visible with a **⚠ check SB status** warning.
+* Updates are never applied without review; older or same-date PDFs are never preselected.
+* A crash in one screen shows a recovery page instead of a blank screen; data and the guided session are kept.
+
 ## 3. Settings
 
 | Setting | Purpose |
